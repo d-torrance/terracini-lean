@@ -35,7 +35,9 @@
 \newcommand{\PP}{\mathbb{P}}
 \newcommand{\NN}{\mathbb{N}}
 \newcommand{\ZZ}{\mathbb{Z}}
-\newcommand{\lean}[1]{\texttt{#1}}
+% Lean identifiers, breakable after underscores and dots
+\newcommand{\leanus}{\textunderscore\allowbreak}
+\newcommand{\lean}[1]{\begingroup\ttfamily\let\_\leanus #1\endgroup}
 \DeclareMathOperator{\Sym}{Sym}
 \DeclareMathOperator{\rank}{rank}
 \DeclareMathOperator{\spn}{span}
@@ -513,27 +515,104 @@ Lemma~\ref{lem:horace}. A version with inequalities in place of the exact
 count (\lean{AHHolds.horace}, \cite[Theorem 4.1]{BO08}) is used for a few
 special cases.
 
-\subsection{The induction}
-For each $(n+1, d+2)$ with $n \ge 1$ and $d \ge 2$, and for the two critical
-values of $k$, the standard choice
-$u = \lfloor (k(n+2) - \binom{n+d+2}{d+1}) / (n+1) \rfloor$ and $\varepsilon$
-the remainder satisfies the hypotheses of Theorem~\ref{thm:step}, and none of the
-three inputs is exceptional (\cite[Lemma 6.3]{BO08}). This is proved
-symbolically for $n \ge 9$ or $d \ge 9$, and checked by \lean{decide} for the
-remaining finitely many $(n, d)$ (\lean{AHArith}). The induction on $(n, d)$
-starts from $\PP^0$, rational normal curves (by the same step with trace in
-$\PP^0$), quadrics and cubics. The exceptions to Lemma~6.3 are handled
-separately:
-\begin{itemize}
-  \item the neighbours $k \pm 1$ of the three quartic exceptions, by explicit
-  choices of $u$;
-  \item quartics in $\PP^7$, with $u = 30$ as in~\cite{BO08};
-  \item sextics in $\PP^2$;
-  \item quartics in $\PP^5$, where every route through Theorem~\ref{thm:step}
-  passes through the exceptional case $(4, 4, 14)$. Here $\mathrm{AH}_{5,4}(21)$
-  is a rank certificate for a $126 \times 126$ matrix
-  (Section~\ref{sec:certificates}).
-\end{itemize}
+\subsection{The induction}\label{sec:induction}
+Fix $n \ge 1$ and $d \ge 2$; we prove $\mathrm{AH}_{n+1,d+2}(k)$ in $\PP^{n+1}$,
+in degree $d + 2 \ge 4$, by induction on $(n, d)$, starting from $\PP^0$,
+rational normal curves (by the same step with trace in $\PP^0$), quadrics and
+cubics. By Section~\ref{sec:semicontinuity} it suffices to treat the two
+critical values $k$ with $|k(n+2) - N| \le n + 1$, where
+$N = \binom{n+d+3}{d+2}$. Put
+\[
+  N_H = \tbinom{n+d+2}{d+2}, \quad x = \tbinom{n+d+2}{d+1}, \quad
+  N_d = \tbinom{n+d+1}{d}, \quad M = \tbinom{n+d+1}{d+1},
+\]
+the dimensions of the forms of degree $d+2$ on $H \cong \PP^n$, and of degrees
+$d+1$, $d$ and $d+1$ on $\PP^{n+1}$, $\PP^{n+1}$ and $\PP^n$. They satisfy
+\begin{equation}\label{eq:binomial}
+  (d+2) N_H = (n+1) x, \quad N = N_H + x, \quad x = N_d + M, \quad
+  (n+d+2) M = (n+1) x.
+\end{equation}
+The \emph{standard choice} is given by
+$k(n+2) - x = (n+1) u + \varepsilon$ with $0 \le \varepsilon \le n$, so that the
+equation in Theorem~\ref{thm:step} holds by construction.
+
+\begin{lemma}[{\cite[Lemma 6.3]{BO08}}; \lean{stepOK\_of\_bounds}]\label{lem:arith}
+If $n \ge 9$ or $d \ge 9$, then for both critical values of $k$ the standard
+choice satisfies $\varepsilon \le u$, $u + \varepsilon \le k$ and
+$N_d \le (k - u - \varepsilon)(n+2)$, and none of $(n, d+2, u)$,
+$(n+1, d+1, k-u)$ and $(n+1, d, k-u-\varepsilon)$ is an exception.
+\end{lemma}
+
+\begin{proof}
+For $n \ge 2$, unimodality of binomial coefficients gives
+$x \ge \binom{n+d+2}{3}$, and for $n = 1$ we have $x = \binom{d+3}{2}$ with
+$d \ge 9$. In either case, elementary polynomial estimates
+(\lean{big\_bounds}) give
+\begin{gather*}
+  (d+2)(n^2 + 3n + 1) \le (n+1) x, \\
+  (d+2)(n+d+2)(n^2 + n + 1) \le n(d+1) x, \\
+  4(2n^2 + 5n + 5) \le 3x \quad \text{if } d = 2.
+\end{gather*}
+By the first estimate and~\eqref{eq:binomial},
+$N_H \ge n^2 + 3n + 1$. Since $k(n+2) \ge N - (n+1)$, we get
+$(n+1)u + \varepsilon \ge N_H - (n+1)$, hence $u \ge n \ge \varepsilon$. Since
+$k(n+2) \le N + n + 1$, we get $(n+1) u \le N_H + n + 1$, and the second estimate
+with~\eqref{eq:binomial} gives $u + (n+1)\varepsilon \le M$. Then
+\[
+  (n+2)(u + \varepsilon) = \bigl((n+1)u + \varepsilon\bigr) + \bigl(u + (n+1)\varepsilon\bigr)
+  \le (k(n+2) - x) + M \le k(n+2),
+\]
+so $u + \varepsilon \le k$, and
+$(k - u - \varepsilon)(n+2) = x - u - (n+1)\varepsilon \ge x - M = N_d$.
+
+For the exceptions: the three inputs live in $\PP^n$ or $\PP^{n+1}$, in
+degrees $d + 2$, $d + 1$ and $d$, and every exception of degree at least $3$
+lives in $\PP^m$ with $m \le 4$ and has degree at most $4$. So if $n \ge 9$ or
+$d \ge 9$, the only possible exception is a quadric one in the third input,
+when $d = 2$. In that case $n \ge 9$, and the third estimate gives $u + (n+1)\varepsilon + (n+2)^2 \le x$,
+so $k - u - \varepsilon \ge n + 2$, outside the range $2 \le r \le n + 1$ of the
+quadric exceptions.
+\end{proof}
+
+For $n \le 8$ and $d \le 8$, that is, $\PP^2, \dots, \PP^9$ in degrees
+$4, \dots, 10$, the same conclusions are checked by evaluation:
+\lean{stepOK\_box\_aux} verifies them by \lean{decide +kernel} for all
+$56$ pairs $(n, d)$ with $1 \le n \le 8$ and $2 \le d \le 8$ except the six special
+pairs of Table~\ref{tab:special}, for both critical values of $k$, using a
+computable binomial coefficient proved equal to Mathlib's.
+
+The six special pairs are those where the standard choice fails
+(Table~\ref{tab:special}). The first three are the quartic exceptions, where
+the theorem needs the neighbours $k \pm 1$ of the exceptional value; there,
+and in $\PP^7$ and in sextics in $\PP^2$, we use explicit values of $u$ and
+$\varepsilon$ with the version of Theorem~\ref{thm:step} in which the exact count
+is replaced by inequalities (\lean{AHHolds.horace}, \cite[Theorem 4.1]{BO08}).
+The values for $\PP^7$ follow~\cite{BO08}. For quartics in $\PP^5$, the only
+choice of $u$ and $\varepsilon$ satisfying the hypotheses of \lean{AHHolds.horace}
+is $u = 14$, $\varepsilon = 0$, whose trace $\mathrm{AH}_{4,4}(14)$ is exceptional, so $\mathrm{AH}_{5,4}(21)$ is a rank certificate for a
+$126 \times 126$ matrix (Section~\ref{sec:certificates}).
+
+\begin{table}
+\centering
+\footnotesize
+\begin{tabular}{llp{4.3cm}p{3.6cm}}
+\toprule
+$\PP^m$, degree & critical $k$ & standard choice fails because & used instead \\
+\midrule
+$\PP^2$, 4 & $5$ & $5$ is exceptional & $k = 4$: $u = 1$; $k = 6$: $u = 3$ \\
+$\PP^3$, 4 & $8$, $9$ & $9$ is exceptional & $k = 8$: $u = 4$; $k = 10$: $u = 6$ \\
+$\PP^4$, 4 & $14$ & $14$ is exceptional & $k = 13$: $u = 8$; $k = 15$: $u = 10$ \\
+$\PP^5$, 4 & $21$ & trace $\mathrm{AH}_{4,4}(14)$ is exceptional & rank certificate \\
+$\PP^7$, 4 & $41$, $42$ & third input $\mathrm{AH}_{7,2}(7)$, $\mathrm{AH}_{7,2}(6)$ exceptional & $u = 30$ for both \\
+$\PP^2$, 6 & $9$, $10$ & at $k = 10$, trace $\mathrm{AH}_{2,4}(5)$ exceptional & $k = 9$: $u = 3$; $k = 10$: $u = 4$ \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The special cases of the induction (\lean{AHArith.Special}). In all
+the explicit choices $\varepsilon = 0$. For quartics in $\PP^2$, $\PP^3$, $\PP^4$
+the remaining values of $k$ follow from $k \pm 1$ by monotonicity.}
+\label{tab:special}
+\end{table}
 
 \section{Cubics}\label{sec:cubics}
 
