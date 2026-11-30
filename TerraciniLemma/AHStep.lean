@@ -31,7 +31,7 @@ noncomputable section AHStep
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Euler's identity and the residual map -/
 
@@ -56,7 +56,7 @@ theorem veroneseDegDeriv_self (n d : ℕ) (p : Fin (n + 1) → 𝕜) :
 
 /-- The point `v_d(p)` lies in the tangent space at `p` (for `d ≠ 0`, in characteristic zero). -/
 theorem veroneseDeg_mem_tangentSpace {n d : ℕ} (hd : d ≠ 0) (p : Fin (n + 1) → 𝕜) :
-    veroneseDeg n d p ∈ (veroneseDegParam n d p).tangentSpace := by
+    veroneseDeg n d p ∈ (veroneseTangent n d p) := by
   refine ⟨(d : 𝕜)⁻¹ • p, ?_⟩
   show veroneseDegDeriv n d p ((d : 𝕜)⁻¹ • p) = _
   rw [map_smul, veroneseDegDeriv_self, smul_smul, inv_mul_cancel₀ (by exact_mod_cast hd), one_smul]
@@ -81,8 +81,7 @@ theorem resid_veroneseDegDeriv (p v : Fin (n + 2) → 𝕜) :
       = X 0 * veroneseDegPoly (n + 1) d s := by
     simp [veroneseDegPoly, Sym.coe_cons]
   simp only [resid, LinearMap.funLeft_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
-    veroneseDegDeriv, ContinuousLinearMap.pi_apply, mvPolynomialDeriv, hpoly,
-    FunLike.coe_sum, Finset.sum_apply, FunLike.coe_smul, Pi.smul_apply, coordProj_apply, veroneseDeg,
+    veroneseDegDeriv, LinearMap.pi_apply, polyDeriv_apply, hpoly, veroneseDeg,
     pderiv_mul, pderiv_X, map_add, map_mul, eval_X, Finset.mul_sum]
   simp only [add_mul, Finset.sum_add_distrib, Pi.single_apply, apply_ite (eval p), map_one,
     map_zero, ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ite_true, mul_assoc]
@@ -100,7 +99,7 @@ omit [CharZero 𝕜] in
 without `x₀`. -/
 theorem ker_resid :
     LinearMap.ker (resid (𝕜 := 𝕜) n d)
-      = LinearMap.range (pushAlong (𝕜 := 𝕜) (d := d + 1) (Fin.succ : Fin (n + 1) → _)).toLinearMap := by
+      = LinearMap.range (pushAlong (𝕜 := 𝕜) (d := d + 1) (Fin.succ : Fin (n + 1) → _)) := by
   classical
   -- a monomial misses `x₀` iff it comes from `H`
   have hrange : ∀ t : Sym (Fin (n + 2)) (d + 1), t ∉ Set.range (Sym.map Fin.succ) → 0 ∈ t := by
@@ -112,7 +111,7 @@ theorem ker_resid :
     obtain ⟨a, -, ha⟩ := Sym.mem_map.mp (hs' ▸ Sym.mem_cons_self 0 s)
     exact Fin.succ_ne_zero a ha
   ext φ
-  simp only [LinearMap.mem_ker, LinearMap.mem_range, ContinuousLinearMap.coe_coe]
+  simp only [LinearMap.mem_ker, LinearMap.mem_range]
   constructor
   · intro hφ
     refine ⟨fun s' => φ (Sym.map Fin.succ s'), funext fun t => ?_⟩
@@ -240,7 +239,7 @@ theorem veroneseDegDeriv_eq_sum (p v : Fin (n + 1) → 𝕜) :
 omit [CharZero 𝕜] in
 /-- The span of the tangent spaces at points `q i` is spanned by the coordinate derivatives. -/
 theorem iSup_tangentSpace_eq_span {ι : Type*} (q : ι → Fin (n + 1) → 𝕜) :
-    (⨆ i, (veroneseDegParam n d (q i)).tangentSpace : Submodule 𝕜 _)
+    (⨆ i, (veroneseTangent n d (q i)) : Submodule 𝕜 _)
       = Submodule.span 𝕜 (Set.range fun ij : ι × Fin (n + 1) =>
           veroneseDegDeriv n d (q ij.1) (Pi.single ij.2 1)) := by
   simp_rw [tangentSpace_eq_span, Submodule.span_range_eq_iSup]
@@ -319,10 +318,10 @@ theorem horace_step {n d ε : ℕ} (W : Submodule 𝕜 (Sym (Fin (n + 2)) (d + 1
       Module.finrank 𝕜 ((W ⊔ Submodule.span 𝕜 (Set.range fun i =>
           veroneseDeg (n + 1) (d + 1) (extAlong Fin.succ (γ i))) : Submodule 𝕜 _))
         + Module.finrank 𝕜 ((W.map (resid n d) ⊔ ⨆ i,
-          (veroneseDegParam n d (γ i)).tangentSpace.map (pushAlong Fin.succ).toLinearMap :
+          (veroneseTangent n d (γ i)).map (pushAlong Fin.succ) :
             Submodule 𝕜 _))
-      ≤ Module.finrank 𝕜 ((W ⊔ ⨆ i, (veroneseDegParam (n + 1) (d + 1)
-          (extAlong Fin.succ (γ i) + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))).tangentSpace : Submodule 𝕜 _))
+      ≤ Module.finrank 𝕜 ((W ⊔ ⨆ i, (veroneseTangent (n + 1) (d + 1)
+          (extAlong Fin.succ (γ i) + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))) : Submodule 𝕜 _))
         + Module.finrank 𝕜 (W.map (resid n d)) := by
   classical
   set Γ : Fin ε → Fin (n + 2) → 𝕜 := fun i => extAlong Fin.succ (γ i) with hΓdef
@@ -441,11 +440,10 @@ theorem horace_step {n d ε : ℕ} (W : Submodule 𝕜 (Sym (Fin (n + 2)) (d + 1
     rintro _ ⟨i, rfl⟩
     exact Submodule.zero_mem _
   have hrange : LinearMap.range ψ' = ⨆ i,
-      (veroneseDegParam n d (γ i)).tangentSpace.map (pushAlong Fin.succ).toLinearMap := by
+      (veroneseTangent n d (γ i)).map (pushAlong Fin.succ) := by
     have hcomp : ∀ i v, veroneseDegDeriv (n + 1) d (Γ i) (extAlong Fin.succ v)
         = pushAlong Fin.succ (veroneseDegDeriv n d (γ i) v) := fun i v =>
-      congrArg (fun L : (Fin (n + 1) → 𝕜) →L[𝕜] _ => L v)
-        (veroneseDegDeriv_extAlong (d := d) (Fin.succ_injective _) (γ i))
+      veroneseDegDeriv_extAlong (d := d) (Fin.succ_injective _) (γ i) v
     apply le_antisymm
     · rintro _ ⟨c, rfl⟩
       show ∑ i, veroneseDegDeriv (n + 1) d (Γ i) (extAlong Fin.succ (c i)) ∈ _
@@ -459,12 +457,11 @@ theorem horace_step {n d ε : ℕ} (W : Submodule 𝕜 (Sym (Fin (n + 2)) (d + 1
         (extAlong Fin.succ ((Pi.single i v : Fin ε → Fin (n + 1) → 𝕜) j)) = _
       rw [Finset.sum_eq_single i (fun j _ hj => by rw [Pi.single_eq_of_ne hj, map_zero, map_zero])
         (by simp), Pi.single_eq_same, hcomp]
-      rfl
   refine hZ.mono fun t ht => ?_
   change Module.finrank 𝕜 Z ≤ _ at ht
   rw [hmapE, hrange] at key
-  have hspan : (W ⊔ ⨆ i, (veroneseDegParam (n + 1) (d + 1)
-      (Γ i + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))).tangentSpace : Submodule 𝕜 _)
+  have hspan : (W ⊔ ⨆ i, (veroneseTangent (n + 1) (d + 1)
+      (Γ i + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))) : Submodule 𝕜 _)
       = W ⊔ Submodule.span 𝕜 (Set.range fun ij => polyPath m (β ij) (t ())) := by
     rw [iSup_tangentSpace_eq_span]
     simp_rw [hpath]
@@ -542,8 +539,8 @@ theorem span_range_veroneseDeg (n e : ℕ) :
 
 /-- Off `H`, the residual of a tangent space contains the tangent space one degree lower. -/
 theorem tangentSpace_le_map_resid {n e : ℕ} (he : e ≠ 0) {σ : Fin (n + 2) → 𝕜} (hσ : σ 0 ≠ 0) :
-    (veroneseDegParam (n + 1) e σ).tangentSpace
-      ≤ (veroneseDegParam (n + 1) (e + 1) σ).tangentSpace.map (resid n e) := by
+    (veroneseTangent (n + 1) e σ)
+      ≤ (veroneseTangent (n + 1) (e + 1) σ).map (resid n e) := by
   rintro _ ⟨w, rfl⟩
   have he' : (e : 𝕜) ≠ 0 := by exact_mod_cast he
   have he1 : ((e : 𝕜) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero e
@@ -577,13 +574,11 @@ theorem cons_zero_single {n : ℕ} (j : Fin (n + 1)) :
   · simp [(Fin.succ_ne_zero j).symm]
   · simp [Pi.single_apply]
 
-omit [CharZero 𝕜] in
 /-- The tangent vectors at a point of `H`, along `H`, come from `ℙⁿ`. -/
 theorem veroneseDegDeriv_cons_succ {n e : ℕ} (y : Fin (n + 1) → 𝕜) (j : Fin (n + 1)) :
     veroneseDegDeriv (n + 1) e (Fin.cons 0 y) (Pi.single j.succ 1)
       = pushAlong Fin.succ (veroneseDegDeriv n e y (Pi.single j 1)) := by
-  have := congrArg (fun L : (Fin (n + 1) → 𝕜) →L[𝕜] _ => L (Pi.single j 1))
-    (veroneseDegDeriv_extAlong (d := e) (Fin.succ_injective _) y)
+  have := veroneseDegDeriv_extAlong (d := e) (Fin.succ_injective _) y (Pi.single j 1)
   simpa [extAlong_succ_eq_cons, cons_zero_single] using this
 
 omit [CharZero 𝕜] in
@@ -591,11 +586,10 @@ theorem veroneseDeg_cons {n e : ℕ} (y : Fin (n + 1) → 𝕜) :
     veroneseDeg (n + 1) e (Fin.cons 0 y) = pushAlong Fin.succ (veroneseDeg n e y) := by
   rw [← extAlong_succ_eq_cons, veroneseDeg_extAlong (Fin.succ_injective _)]
 
-omit [CharZero 𝕜] in
 theorem map_tangentSpace_pushAlong_cons_le {n e : ℕ} (y : Fin (n + 1) → 𝕜) :
-    (veroneseDegParam n e y).tangentSpace.map (pushAlong (𝕜 := 𝕜) Fin.succ).toLinearMap
-      ≤ (veroneseDegParam (n + 1) e (Fin.cons 0 y)).tangentSpace := by
-  have h := map_tangentSpace_pushAlong_le (𝕜 := 𝕜) (d := e) (Fin.succ_injective (n + 1)) y
+    (veroneseTangent n e y).map (pushAlong (𝕜 := 𝕜) Fin.succ)
+      ≤ (veroneseTangent (n + 1) e (Fin.cons 0 y)) := by
+  have h := map_veroneseTangent_pushAlong_le (𝕜 := 𝕜) (d := e) (Fin.succ_injective (n + 1)) y
   rwa [extAlong_succ_eq_cons] at h
 
 /-! #### Points with polynomial coordinates -/
@@ -652,7 +646,7 @@ omit [CharZero 𝕜] in
 theorem span_eval_tanVec {ι : Type*} {N : ℕ} (P : ι → Fin (N + 1) → MvPolynomial σ 𝕜) (e : ℕ)
     (x : σ → 𝕜) :
     Submodule.span 𝕜 (Set.range fun ij : ι × Fin (N + 1) => fun s => eval x (tanVec (P ij.1) e ij.2 s))
-      = ⨆ i, (veroneseDegParam N e (polyPoint (P i) x)).tangentSpace := by
+      = ⨆ i, (veroneseTangent N e (polyPoint (P i) x)) := by
   have h : (fun ij : ι × Fin (N + 1) => fun s => eval x (tanVec (P ij.1) e ij.2 s))
       = fun ij => veroneseDegDeriv N e (polyPoint (P ij.1) x) (Pi.single ij.2 1) := by
     funext ij
@@ -670,7 +664,7 @@ the expected dimension `min (N, k(n+1))`. By semicontinuity
 (`forGeneralPoints_le_finrank_iSup`) general points then do too. -/
 def AHHolds (n d k : ℕ) : Prop :=
   ∃ p : Fin k → Fin (n + 1) → 𝕜, min ((n + d).choose d) (k * (n + 1))
-    ≤ Module.finrank 𝕜 ((⨆ i, (veroneseDegParam n d (p i)).tangentSpace : Submodule 𝕜 _))
+    ≤ Module.finrank 𝕜 ((⨆ i, (veroneseTangent n d (p i)) : Submodule 𝕜 _))
 
 /-- **The Horace step for double points** (Brambilla–Ottaviani, Theorems 4.1 and 6.4). In
 `ℙ^{n+1}` and degree `d + 2`, put `u` points on `H`, move `ε ≤ min(n, u)` of the remaining `k - u`
@@ -727,7 +721,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
   let FC := Sum.elim FD (fun b : Fin u => ptVec (Fin.cons 0 (Pφ b)) (d + 1))
   -- their spans
   have hF1 : ∀ x, Submodule.span 𝕜 (Set.range fun i s => eval x (F1 i s))
-      = (⨆ b, (veroneseDegParam n (d + 2) (polyPoint (Pφ b) x)).tangentSpace)
+      = (⨆ b, (veroneseTangent n (d + 2) (polyPoint (Pφ b) x)))
         ⊔ Submodule.span 𝕜 (Set.range fun i => veroneseDeg n (d + 2) (polyPoint (Pγ i) x)) := by
     intro x
     have h : (fun i : Fin ε => fun s => eval x (ptVec (Pγ i) (d + 2) s))
@@ -736,7 +730,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
     rw [span_eval_elim, span_eval_tanVec]
     rw [h]
   have hFD : ∀ x, Submodule.span 𝕜 (Set.range fun i s => eval x (FD i s))
-      = (⨆ i, (veroneseDegParam (n + 1) (d + 1) (polyPoint (Pσ i) x)).tangentSpace)
+      = (⨆ i, (veroneseTangent (n + 1) (d + 1) (polyPoint (Pσ i) x)))
         ⊔ Submodule.span 𝕜 (Set.range fun ij : Fin ε × Fin (n + 1) =>
           pushAlong Fin.succ (veroneseDegDeriv n (d + 1) (polyPoint (Pγ ij.1) x)
             (Pi.single ij.2 1))) := by
@@ -750,7 +744,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
     rw [span_eval_elim, span_eval_tanVec]
     rw [h]
   have hF2 : ∀ x, Submodule.span 𝕜 (Set.range fun i s => eval x (F2 i s))
-      = ⨆ i, (veroneseDegParam (n + 1) d (polyPoint (Pσ i) x)).tangentSpace :=
+      = ⨆ i, (veroneseTangent (n + 1) d (polyPoint (Pσ i) x)) :=
     fun x => span_eval_tanVec Pσ d x
   have hFC : ∀ x, Submodule.span 𝕜 (Set.range fun i s => eval x (FC i s))
       = Submodule.span 𝕜 (Set.range fun i s => eval x (FD i s))
@@ -773,7 +767,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
   have G1 : HoldsGenerically (𝕜 := 𝕜) Prm fun x => min NH ((n + 1) * u + ε)
       ≤ Module.finrank 𝕜 (Submodule.span 𝕜 (Set.range fun i s => eval x (F1 i s))) := by
     obtain ⟨φ₀, hφ₀⟩ := htr
-    set A := (⨆ b, (veroneseDegParam n (d + 2) (φ₀ b)).tangentSpace : Submodule 𝕜 _)
+    set A := (⨆ b, (veroneseTangent n (d + 2) (φ₀ b)) : Submodule 𝕜 _)
     obtain ⟨γ₀, hγ₀⟩ := exists_finrank_sup_span_ge A (veroneseDeg (𝕜 := 𝕜) n (d + 2)) ε
     rw [span_range_veroneseDeg, sup_top_eq, finrank_top, finrank_ambient_veroneseDeg] at hγ₀
     refine holdsGenerically_le_finrank_span_eval F1 (mk 0 φ₀ γ₀) ?_
@@ -793,7 +787,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
       ≤ Module.finrank 𝕜 (Submodule.span 𝕜 (Set.range fun i s => eval x (FD i s))) := by
     obtain ⟨q, hq⟩ := hres
     have hq' : R0 ≤ Module.finrank 𝕜
-        ((⨆ m, (veroneseDegParam (n + 1) (d + 1) (q m)).tangentSpace : Submodule 𝕜 _)) := by
+        ((⨆ m, (veroneseTangent (n + 1) (d + 1) (q m)) : Submodule 𝕜 _)) := by
       have h22 : (k - u) * (n + 1 + 1) = (k - u) * (n + 2) := rfl
       rw [h22, ← hN1] at hq
       exact hq
@@ -809,12 +803,12 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
           (polyPoint (Pγ ij.1) (mk σL 0 γL)) (Pi.single ij.2 1)))
         = fun ij => pushAlong Fin.succ (veroneseDegDeriv n (d + 1) (γL ij.1) (Pi.single ij.2 1))
         from funext fun ij => by rw [hmkγ]]
-    set B := (⨆ i, (veroneseDegParam (n + 1) (d + 1) (σL i)).tangentSpace)
+    set B := (⨆ i, (veroneseTangent (n + 1) (d + 1) (σL i)))
       ⊔ Submodule.span 𝕜 (Set.range fun ij : Fin ε × Fin (n + 1) => pushAlong Fin.succ
           (veroneseDegDeriv n (d + 1) (γL ij.1) (Pi.single ij.2 1)))
     set Ex := Submodule.span 𝕜 (Set.range fun i : Fin ε =>
       veroneseDegDeriv (n + 1) (d + 1) (L (qγ i)) (Pi.single 0 1))
-    have hle : (⨆ m, (veroneseDegParam (n + 1) (d + 1) (L (q m))).tangentSpace :
+    have hle : (⨆ m, (veroneseTangent (n + 1) (d + 1) (L (q m))) :
         Submodule 𝕜 _) ≤ B ⊔ Ex := by
       refine iSup_le fun m => ?_
       rw [tangentSpace_eq_span, Submodule.span_le]
@@ -867,7 +861,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
       fun y => veroneseDeg (n + 1) (d + 1) (Fin.cons 0 y)
     have htop : A ⊔ Submodule.span 𝕜 (Set.range v) = ⊤ := by
       -- one degree lower the points `σᵢ` fill
-      have hF2top : (⨆ i, (veroneseDegParam (n + 1) d (σ₁ i)).tangentSpace :
+      have hF2top : (⨆ i, (veroneseTangent (n + 1) d (σ₁ i)) :
           Submodule 𝕜 _) = ⊤ := by
         apply Submodule.eq_top_of_finrank_eq
         apply le_antisymm (Submodule.finrank_le _)
@@ -880,7 +874,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
           (Submodule.map_mono ?_)
         rw [hAdef, hFD]
         exact le_sup_of_le_left (le_iSup (fun i =>
-          (veroneseDegParam (n + 1) (d + 1) (polyPoint (Pσ i) x₁)).tangentSpace) i)
+          (veroneseTangent (n + 1) (d + 1) (polyPoint (Pσ i) x₁))) i)
       rw [eq_top_iff]
       intro f _
       obtain ⟨g, hg, hgf⟩ : resid n d f ∈ A.map (resid n d) := hrA ▸ Submodule.mem_top
@@ -892,7 +886,7 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
         have hspan : h ∈ Submodule.span 𝕜 (Set.range (veroneseDeg (𝕜 := 𝕜) n (d + 1))) := by
           rw [span_range_veroneseDeg]; trivial
         have := Submodule.mem_map_of_mem (f := (pushAlong (𝕜 := 𝕜) (d := d + 1)
-          (Fin.succ : Fin (n + 1) → Fin (n + 2))).toLinearMap) hspan
+          (Fin.succ : Fin (n + 1) → Fin (n + 2)))) hspan
         rw [Submodule.map_span, ← Set.range_comp] at this
         rw [← hh]
         convert this using 3
@@ -922,39 +916,39 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
   set σ := fun i => polyPoint (Pσ i) x with hσ
   set φ := fun b => polyPoint (Pφ b) x with hφ
   set γ := fun i => polyPoint (Pγ i) x with hγ
-  set W := (⨆ i, (veroneseDegParam (n + 1) (d + 2) (σ i)).tangentSpace)
-    ⊔ ⨆ b, (veroneseDegParam (n + 1) (d + 2) (Fin.cons 0 (φ b))).tangentSpace with hW
+  set W := (⨆ i, (veroneseTangent (n + 1) (d + 2) (σ i)))
+    ⊔ ⨆ b, (veroneseTangent (n + 1) (d + 2) (Fin.cons 0 (φ b))) with hW
   obtain ⟨t, ht⟩ := (horace_step (n := n) (d := d + 1) W γ).exists_point
   set E := Submodule.span 𝕜 (Set.range fun i =>
     veroneseDeg (n + 1) (d + 2) (extAlong Fin.succ (γ i))) with hE
-  set Tm := (⨆ i, (veroneseDegParam (n + 1) (d + 2)
-    (extAlong Fin.succ (γ i) + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))).tangentSpace :
+  set Tm := (⨆ i, (veroneseTangent (n + 1) (d + 2)
+    (extAlong Fin.succ (γ i) + t () • (Pi.single 0 1 : Fin (n + 2) → 𝕜))) :
       Submodule 𝕜 _) with hTm
   set R := W.map (resid n (d + 1)) ⊔ ⨆ i,
-    (veroneseDegParam n (d + 1) (γ i)).tangentSpace.map (pushAlong Fin.succ).toLinearMap with hR
+    (veroneseTangent n (d + 1) (γ i)).map (pushAlong Fin.succ) with hR
   have ht' : Module.finrank 𝕜 (W ⊔ E : Submodule 𝕜 _) + Module.finrank 𝕜 R
       ≤ Module.finrank 𝕜 (W ⊔ Tm : Submodule 𝕜 _) + Module.finrank 𝕜 (W.map (resid n (d + 1))) :=
     ht
   -- the trace
-  set C := (⨆ b, (veroneseDegParam n (d + 2) (φ b)).tangentSpace)
+  set C := (⨆ b, (veroneseTangent n (d + 2) (φ b)))
     ⊔ Submodule.span 𝕜 (Set.range fun i => veroneseDeg n (d + 2) (γ i)) with hC
   have hT : Module.finrank 𝕜 (W.map (resid n (d + 1))) + Module.finrank 𝕜 C
       ≤ Module.finrank 𝕜 (W ⊔ E : Submodule 𝕜 _) := by
     have hinj := pushAlong_injective (𝕜 := 𝕜) (d := d + 2) (Fin.succ_injective (n + 1))
-    have hCeq : Module.finrank 𝕜 (C.map (pushAlong Fin.succ).toLinearMap)
+    have hCeq : Module.finrank 𝕜 (C.map (pushAlong Fin.succ))
         = Module.finrank 𝕜 C :=
       (Submodule.equivMapOfInjective _ hinj C).finrank_eq.symm
-    have hCle : C.map (pushAlong Fin.succ).toLinearMap ≤ W ⊔ E := by
+    have hCle : C.map (pushAlong Fin.succ) ≤ W ⊔ E := by
       rw [hC, Submodule.map_sup, Submodule.map_iSup, Submodule.map_span, ← Set.range_comp]
       refine sup_le_sup (iSup_le fun b => (map_tangentSpace_pushAlong_cons_le (φ b)).trans
         (le_sup_of_le_right (le_iSup (fun b =>
-          (veroneseDegParam (n + 1) (d + 2) (Fin.cons 0 (φ b))).tangentSpace) b))) ?_
+          (veroneseTangent (n + 1) (d + 2) (Fin.cons 0 (φ b)))) b))) ?_
       rw [hE]
       apply le_of_eq
       congr 2
       funext i
       simp [veroneseDeg_extAlong (Fin.succ_injective _)]
-    have hker : C.map (pushAlong Fin.succ).toLinearMap ≤ LinearMap.ker (resid n (d + 1)) := by
+    have hker : C.map (pushAlong Fin.succ) ≤ LinearMap.ker (resid n (d + 1)) := by
       rw [ker_resid]
       exact LinearMap.map_le_range
     have hle := finrank_map_add_le_of_le_ker (resid n (d + 1)) hCle hker
@@ -967,17 +961,17 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
     · refine iSup_le fun i => (tangentSpace_le_map_resid (by omega) (h3 i)).trans
         (le_sup_of_le_left (Submodule.map_mono ?_))
       exact le_sup_of_le_left (le_iSup (fun i =>
-        (veroneseDegParam (n + 1) (d + 2) (σ i)).tangentSpace) i)
+        (veroneseTangent (n + 1) (d + 2) (σ i))) i)
     · rw [Submodule.span_le]
       rintro _ ⟨⟨i, j⟩, rfl⟩
       exact le_sup_right (a := W.map (resid n (d + 1))) (Submodule.mem_iSup_of_mem i
         ⟨_, ⟨Pi.single j 1, rfl⟩, rfl⟩)
     · rw [Submodule.span_le]
       rintro _ ⟨b, rfl⟩
-      refine le_sup_left (b := ⨆ i, (veroneseDegParam n (d + 1) (γ i)).tangentSpace.map
-        (pushAlong Fin.succ).toLinearMap) ⟨veroneseDegDeriv (n + 1) (d + 2) (Fin.cons 0 (φ b))
+      refine le_sup_left (b := ⨆ i, (veroneseTangent n (d + 1) (γ i)).map
+        (pushAlong Fin.succ)) ⟨veroneseDegDeriv (n + 1) (d + 2) (Fin.cons 0 (φ b))
           (Pi.single 0 1), le_sup_of_le_right (le_iSup (fun b =>
-            (veroneseDegParam (n + 1) (d + 2) (Fin.cons 0 (φ b))).tangentSpace) b)
+            (veroneseTangent (n + 1) (d + 2) (Fin.cons 0 (φ b)))) b)
           ⟨Pi.single 0 1, rfl⟩, ?_⟩
       show resid n (d + 1) (veroneseDegDeriv (n + 1) (d + 1 + 1) (Fin.cons 0 (φ b))
         (Pi.single 0 1)) = _
@@ -990,11 +984,11 @@ theorem AHHolds.horace {n d k u ε : ℕ} (hd : 1 ≤ d) (hε : ε ≤ n) (hεu 
   let e : Fin k ≃ Fin a ⊕ (Fin u ⊕ Fin ε) := (finCongr (by omega : k = a + (u + ε))).trans
     (finSumFinEquiv.symm.trans (Equiv.sumCongr (Equiv.refl _) finSumFinEquiv.symm))
   refine ⟨g ∘ e, ?_⟩
-  have hsup : (⨆ m, (veroneseDegParam (n + 1) (d + 2) ((g ∘ e) m)).tangentSpace :
+  have hsup : (⨆ m, (veroneseTangent (n + 1) (d + 2) ((g ∘ e) m)) :
       Submodule 𝕜 _) = W ⊔ Tm := by
-    rw [show (⨆ m, (veroneseDegParam (n + 1) (d + 2) ((g ∘ e) m)).tangentSpace :
-        Submodule 𝕜 _) = ⨆ z, (veroneseDegParam (n + 1) (d + 2) (g z)).tangentSpace from
-      e.iSup_comp (g := fun z => (veroneseDegParam (n + 1) (d + 2) (g z)).tangentSpace),
+    rw [show (⨆ m, (veroneseTangent (n + 1) (d + 2) ((g ∘ e) m)) :
+        Submodule 𝕜 _) = ⨆ z, (veroneseTangent (n + 1) (d + 2) (g z)) from
+      e.iSup_comp (g := fun z => (veroneseTangent (n + 1) (d + 2) (g z))),
       iSup_sum, iSup_sum, hW, hTm, sup_assoc]
     rfl
   rw [hsup]

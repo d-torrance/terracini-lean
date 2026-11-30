@@ -1,19 +1,19 @@
-import Generator.RankCertificate
-import TerraciniLemma.CubicBaseCases
+import RankCertificate
+import TerraciniLemma.CertificateMatrices
 
 /-!
 # Certificates for the cubic base cases
 
 Each job lists points by location (with pseudo-random small integer coordinates, zero on the
 blocks of their location), builds the tangent matrix `baseMatrix` of
-`TerraciniLemma.CubicBaseCases`, asks Macaulay2 for a rank certificate, and retries with the
+`TerraciniLemma.CertificateMatrices`, asks Macaulay2 for a rank certificate, and retries with the
 next seed until the certified rank reaches the target. The points, the certificate, and a
 kernel check of the certificate (`<name>Check`, in chunks by `decide +kernel`; see
-`Cert.toLean`) are written to `TerraciniLemma/CubicCertificates/<name>.lean`. Each file
-imports the previous one, so that Lake checks them one at a time.
+`RankCertificate.Cert.toLean`) are written to `TerraciniLemma/CubicCertificates/<name>.lean`.
+Each file imports the previous one, so that Lake checks them one at a time.
 -/
 
-open Lean
+open Lean RankCertificate
 
 namespace Generator
 
@@ -21,26 +21,26 @@ namespace Generator
 of points at each location, and the rank the certificate must reach. -/
 structure CubicJob where
   name : String
-  N : ℕ
-  i : ℕ
-  locs : List (List ℕ × ℕ)
-  target : ℕ
+  N : Nat
+  i : Nat
+  locs : List (List Nat × Nat)
+  target : Nat
 
 /-- A linear congruential generator. -/
-def lcg (x : ℕ) : ℕ := (1103515245 * x + 12345) % 2147483648
+def lcg (x : Nat) : Nat := (1103515245 * x + 12345) % 2147483648
 
 /-- Pseudo-random points for a job, from a seed. Coordinates are in `{-2, …, 2}`, zero on the
 blocks of the location. -/
-def CubicJob.points (job : CubicJob) (seed : ℕ) : LocatedPoints := Id.run do
+def CubicJob.points (job : CubicJob) (seed : Nat) : LocatedPoints := Id.run do
   let mut x := seed
   let mut data : LocatedPoints := []
   for (loc, count) in job.locs do
-    let mut pts : List (List ℤ) := []
+    let mut pts : List (List Int) := []
     for _ in List.range count do
-      let mut p : List ℤ := []
+      let mut p : List Int := []
       for a in List.range job.N do
         x := lcg x
-        let v : ℤ := ((x / 65536) % 5 : ℕ) - 2
+        let v : Int := ((x / 65536) % 5 : Nat) - 2
         p := p ++ [if loc.any (fun β => inBlockN β a) then 0 else v]
       pts := pts ++ [p]
     data := data ++ [(loc, pts)]
@@ -61,7 +61,7 @@ def CubicJob.run (m2 : Macaulay2) (job : CubicJob) (imp : String) : IO Unit := d
     let m := (baseRows job.N job.i).length
     let n := (allPoints data).length * job.N
     let A := (List.range m).map fun r => (List.range n).map (baseMatrix job.N job.i data r)
-    let c ← rankCertificate m2 ⟨A⟩
+    let c ← m2.rankCertificate A
     if c.rows.length ≥ job.target then
       let src := s!"module
 

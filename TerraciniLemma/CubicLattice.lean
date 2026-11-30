@@ -26,7 +26,7 @@ This file provides:
 * §C — for an injective coordinate map `ι`, extension by zero `extAlong ι` of points and the
   induced pushforward `pushAlong ι` of ambient spaces; they intertwine the Veronese maps
   (`veroneseDeg_extAlong`) and their derivatives (`veroneseDegDeriv_extAlong`), so tangent
-  spaces push forward to tangent spaces (`map_tangentSpace_pushAlong_le`);
+  spaces push forward to tangent spaces (`map_veroneseTangent_pushAlong_le`);
 * §D — the embedding `skip b : Fin (n+1) → Fin (n+3+1)` missing block `b`, which identifies
   `𝕜^{n+1}` with `U_b ⊆ 𝕜^{n+4}`. The pushforward `pushSkip b` is injective with image
   `latticeSpace (n+3) d b` (`range_pushSkip`) and sends lattice spaces to lattice spaces
@@ -42,7 +42,7 @@ noncomputable section CubicLattice
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜]
+variable {𝕜 : Type*} [Field 𝕜]
 
 /-! ### §A — Monomial subspaces -/
 
@@ -172,7 +172,7 @@ theorem sym_mem_range_map {α β : Type*} [Nonempty α] {f : α → β} {s : Sym
   exact Sym.map_congr fun a ha => Function.invFun_eq (hs a ha)
 
 /-- Extension by zero along a map of coordinates `ι : Fin (m+1) → Fin (n+1)`. -/
-def extAlong (ι : Fin (m + 1) → Fin (n + 1)) : (Fin (m + 1) → 𝕜) →L[𝕜] (Fin (n + 1) → 𝕜) where
+def extAlong (ι : Fin (m + 1) → Fin (n + 1)) : (Fin (m + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜) where
   toFun y a := if ∃ a', ι a' = a then y (Function.invFun ι a) else 0
   map_add' y y' := by
     funext a
@@ -180,15 +180,11 @@ def extAlong (ι : Fin (m + 1) → Fin (n + 1)) : (Fin (m + 1) → 𝕜) →L[�
   map_smul' c y := by
     funext a
     by_cases h : ∃ a', ι a' = a <;> simp [h]
-  cont := continuous_pi fun a => by
-    split_ifs
-    · exact continuous_apply _
-    · exact continuous_const
 
 /-- Pushforward of ambient vectors along `ι`: `(pushAlong ι f)(s) = f(s')` if `s = ι(s')`,
 and `0` otherwise. -/
 def pushAlong (ι : Fin (m + 1) → Fin (n + 1)) :
-    (Sym (Fin (m + 1)) d → 𝕜) →L[𝕜] (Sym (Fin (n + 1)) d → 𝕜) where
+    (Sym (Fin (m + 1)) d → 𝕜) →ₗ[𝕜] (Sym (Fin (n + 1)) d → 𝕜) where
   toFun f s := if ∃ s', Sym.map ι s' = s then f (Function.invFun (Sym.map ι) s) else 0
   map_add' f g := by
     funext s
@@ -196,31 +192,27 @@ def pushAlong (ι : Fin (m + 1) → Fin (n + 1)) :
   map_smul' c f := by
     funext s
     by_cases h : ∃ s', Sym.map ι s' = s <;> simp [h]
-  cont := continuous_pi fun s => by
-    split_ifs
-    · exact continuous_apply _
-    · exact continuous_const
 
 variable {ι : Fin (m + 1) → Fin (n + 1)}
 
 theorem extAlong_apply (hι : Function.Injective ι) (y : Fin (m + 1) → 𝕜) (a : Fin (m + 1)) :
     extAlong (𝕜 := 𝕜) ι y (ι a) = y a := by
-  simp only [extAlong, ContinuousLinearMap.coe_mk', LinearMap.coe_mk, AddHom.coe_mk]
+  simp only [extAlong, LinearMap.coe_mk, AddHom.coe_mk]
   rw [ite_eq_left ⟨a, rfl⟩, Function.leftInverse_invFun hι a]
 
 theorem extAlong_of_not_mem (y : Fin (m + 1) → 𝕜) {a : Fin (n + 1)} (ha : a ∉ Set.range ι) :
     extAlong (𝕜 := 𝕜) ι y a = 0 := by
-  simp only [extAlong, ContinuousLinearMap.coe_mk', LinearMap.coe_mk, AddHom.coe_mk]
+  simp only [extAlong, LinearMap.coe_mk, AddHom.coe_mk]
   exact ite_eq_right ha
 
 theorem pushAlong_map (hι : Function.Injective ι) (f : Sym (Fin (m + 1)) d → 𝕜)
     (s : Sym (Fin (m + 1)) d) : pushAlong (𝕜 := 𝕜) ι f (Sym.map ι s) = f s := by
-  simp only [pushAlong, ContinuousLinearMap.coe_mk', LinearMap.coe_mk, AddHom.coe_mk]
+  simp only [pushAlong, LinearMap.coe_mk, AddHom.coe_mk]
   rw [ite_eq_left ⟨s, rfl⟩, Function.leftInverse_invFun (Sym.map_injective hι d) s]
 
 theorem pushAlong_of_not_mem (f : Sym (Fin (m + 1)) d → 𝕜) {s : Sym (Fin (n + 1)) d}
     (hs : s ∉ Set.range (Sym.map ι)) : pushAlong (𝕜 := 𝕜) ι f s = 0 := by
-  simp only [pushAlong, ContinuousLinearMap.coe_mk', LinearMap.coe_mk, AddHom.coe_mk]
+  simp only [pushAlong, LinearMap.coe_mk, AddHom.coe_mk]
   exact ite_eq_right hs
 
 theorem pushAlong_injective (hι : Function.Injective ι) :
@@ -248,26 +240,36 @@ theorem veroneseDeg_extAlong (hι : Function.Injective ι) (y : Fin (m + 1) → 
     exact Multiset.prod_eq_zero (Multiset.mem_map.mpr ⟨a, ha, extAlong_of_not_mem y hna⟩)
 
 /-- The derivatives of the Veronese maps commute with `ι`. -/
-theorem veroneseDegDeriv_extAlong (hι : Function.Injective ι) (y : Fin (m + 1) → 𝕜) :
-    (veroneseDegDeriv n d (extAlong ι y)).comp (extAlong ι)
-      = (pushAlong ι).comp (veroneseDegDeriv m d y) := by
-  have h1 := (hasFDerivAt_veroneseDeg (𝕜 := 𝕜) n d (extAlong ι y)).comp y
-    (extAlong (𝕜 := 𝕜) ι).hasFDerivAt
-  have h2 := (pushAlong (𝕜 := 𝕜) (d := d) ι).hasFDerivAt.comp y
-    (hasFDerivAt_veroneseDeg (𝕜 := 𝕜) m d y)
-  rw [show veroneseDeg n d ∘ ⇑(extAlong (𝕜 := 𝕜) ι) = ⇑(pushAlong ι) ∘ veroneseDeg m d from
-    funext fun y => veroneseDeg_extAlong hι y] at h1
-  exact h1.unique h2
+theorem veroneseDegDeriv_extAlong [CharZero 𝕜] (hι : Function.Injective ι)
+    (y w : Fin (m + 1) → 𝕜) :
+    veroneseDegDeriv n d (extAlong ι y) (extAlong ι w)
+      = pushAlong ι (veroneseDegDeriv m d y w) := by
+  classical
+  have := CharZero.infinite 𝕜
+  funext s
+  -- the coordinate `s` of `v_d ∘ extAlong ι` is a monomial of `y`, or zero
+  set Q : MvPolynomial (Fin (m + 1)) 𝕜 := if h : ∃ s', Sym.map ι s' = s then
+    veroneseDegPoly m d (Function.invFun (Sym.map ι) s) else 0
+  have hQ : ∀ y, eval (extAlong ι y) (veroneseDegPoly n d s) = eval y Q := fun y => by
+    have := congrFun (veroneseDeg_extAlong (d := d) hι y) s
+    simp only [veroneseDeg] at this
+    rw [this]
+    simp only [pushAlong, LinearMap.coe_mk, AddHom.coe_mk, Q]
+    split_ifs <;> simp [veroneseDeg]
+  show polyDeriv _ _ _ = _
+  rw [polyDeriv_linearMap (extAlong ι) hQ]
+  simp only [pushAlong, LinearMap.coe_mk, AddHom.coe_mk, Q]
+  split_ifs
+  · rfl
+  · simp [polyDeriv]
 
 /-- `ι` sends tangent spaces into tangent spaces. -/
-theorem map_tangentSpace_pushAlong_le (hι : Function.Injective ι) (y : Fin (m + 1) → 𝕜) :
-    (veroneseDegParam m d y).tangentSpace.map (pushAlong (𝕜 := 𝕜) ι).toLinearMap
-      ≤ (veroneseDegParam n d (extAlong ι y)).tangentSpace := by
+theorem map_veroneseTangent_pushAlong_le [CharZero 𝕜] (hι : Function.Injective ι)
+    (y : Fin (m + 1) → 𝕜) :
+    (veroneseTangent m d y).map (pushAlong (𝕜 := 𝕜) ι)
+      ≤ veroneseTangent n d (extAlong ι y) := by
   rintro _ ⟨_, ⟨w, rfl⟩, rfl⟩
-  refine ⟨extAlong ι w, ?_⟩
-  have := congrArg (fun L : (Fin (m + 1) → 𝕜) →L[𝕜] _ => L w)
-    (veroneseDegDeriv_extAlong (d := d) hι y)
-  simpa [veroneseDegParam] using this
+  exact ⟨extAlong ι w, veroneseDegDeriv_extAlong hι y w⟩
 
 end Along
 
@@ -319,10 +321,10 @@ theorem mem_range_symMap_skip {b : ℕ} (hb : 3 * b ≤ n + 1) (s : Sym (Fin (n 
     exact sym_mem_range_map fun a ha => (mem_range_skip hb a).mpr (h a ha)
 
 /-- Extension by zero along `skip b`: identifies `𝕜^{n+1}` with `U_b ⊆ 𝕜^{n+4}`. -/
-abbrev extSkip (b : ℕ) : (Fin (n + 1) → 𝕜) →L[𝕜] (Fin (n + 3 + 1) → 𝕜) := extAlong (skip b)
+abbrev extSkip (b : ℕ) : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 3 + 1) → 𝕜) := extAlong (skip b)
 
 /-- Pushforward of ambient vectors along `skip b`. -/
-abbrev pushSkip (b : ℕ) : (Sym (Fin (n + 1)) d → 𝕜) →L[𝕜] (Sym (Fin (n + 3 + 1)) d → 𝕜) :=
+abbrev pushSkip (b : ℕ) : (Sym (Fin (n + 1)) d → 𝕜) →ₗ[𝕜] (Sym (Fin (n + 3 + 1)) d → 𝕜) :=
   pushAlong (skip b)
 
 theorem extSkip_skip (b : ℕ) (y : Fin (n + 1) → 𝕜) (a : Fin (n + 1)) :
@@ -344,10 +346,10 @@ theorem pushSkip_injective (b : ℕ) :
 
 /-- The pushforward along `skip b` has image the lattice space `P̂_b`. -/
 theorem range_pushSkip {b : ℕ} (hb : 3 * b ≤ n + 1) :
-    LinearMap.range (pushSkip (𝕜 := 𝕜) (n := n) (d := d) b).toLinearMap
+    LinearMap.range (pushSkip (𝕜 := 𝕜) (n := n) (d := d) b)
       = latticeSpace (n + 3) d b := by
   ext f
-  simp only [LinearMap.mem_range, ContinuousLinearMap.coe_coe, latticeSpace, mem_monoSpan,
+  simp only [LinearMap.mem_range, latticeSpace, mem_monoSpan,
     Set.mem_ofPred_eq]
   constructor
   · rintro ⟨g, rfl⟩ s hs
@@ -360,10 +362,10 @@ theorem range_pushSkip {b : ℕ} (hb : 3 * b ≤ n + 1) :
     · rw [pushSkip_of_not_mem b _ hs, h s fun h' => hs ((mem_range_symMap_skip hb s).mpr h')]
 
 /-- `skip b` sends tangent spaces into tangent spaces. -/
-theorem map_tangentSpace_pushSkip_le (b : ℕ) (y : Fin (n + 1) → 𝕜) :
-    (veroneseDegParam n d y).tangentSpace.map (pushSkip (𝕜 := 𝕜) b).toLinearMap
-      ≤ (veroneseDegParam (n + 3) d (extSkip b y)).tangentSpace :=
-  map_tangentSpace_pushAlong_le (skip_injective b) y
+theorem map_veroneseTangent_pushSkip_le [CharZero 𝕜] (b : ℕ) (y : Fin (n + 1) → 𝕜) :
+    (veroneseTangent n d y).map (pushSkip (𝕜 := 𝕜) b)
+      ≤ (veroneseTangent (n + 3) d (extSkip b y)) :=
+  map_veroneseTangent_pushAlong_le (skip_injective b) y
 
 /-- Relabelling of blocks along `skip b`: block `b'` of `𝕜^{n+1}` becomes block `b'` or
 `b' + 1` of `𝕜^{n+4}`, according as it lies before or after the skipped block `b`. -/
@@ -380,12 +382,12 @@ theorem not_inBlock_skip (b : ℕ) (a : Fin (n + 1)) : ¬ InBlock b (skip b a) :
 
 /-- `skip b` sends lattice spaces to lattice spaces. -/
 theorem map_latticeSpace_pushSkip_le (b b' : ℕ) :
-    (latticeSpace n d b').map (pushSkip (𝕜 := 𝕜) b).toLinearMap
+    (latticeSpace n d b').map (pushSkip (𝕜 := 𝕜) b)
       ≤ latticeSpace (n + 3) d (relabel b b') := by
   rintro _ ⟨f, hf, rfl⟩ s hs
   by_cases hr : s ∈ Set.range (Sym.map (skip b))
   · obtain ⟨s', rfl⟩ := hr
-    simp only [ContinuousLinearMap.coe_coe, pushSkip_map]
+    simp only [pushSkip_map]
     refine hf s' fun hs' => hs fun a ha => ?_
     obtain ⟨a', ha', rfl⟩ := Sym.mem_map.mp ha
     exact (inBlock_skip_iff b b' a').not.mpr (hs' a' ha')
@@ -458,11 +460,10 @@ theorem monoSpan_eq_span (S : Set (Sym (Fin (n + 1)) d)) :
 
 /-- The tangent space at `v` is spanned by the derivatives along the coordinate directions. -/
 theorem tangentSpace_eq_span (v : Fin (n + 1) → 𝕜) :
-    (veroneseDegParam n d v).tangentSpace
+    veroneseTangent n d v
       = Submodule.span 𝕜 (Set.range fun j => veroneseDegDeriv n d v (Pi.single j 1)) := by
   classical
-  show LinearMap.range (veroneseDegDeriv n d v).toLinearMap = _
-  rw [LinearMap.range_eq_map, ← (Pi.basisFun 𝕜 (Fin (n + 1))).span_eq, Submodule.map_span,
+  rw [veroneseTangent, LinearMap.range_eq_map, ← (Pi.basisFun 𝕜 (Fin (n + 1))).span_eq, Submodule.map_span,
     ← Set.range_comp]
   congr 1
   ext; simp
@@ -473,7 +474,7 @@ theorem veroneseDegDeriv_single (v : Fin (n + 1) → 𝕜) (j : Fin (n + 1))
     (s : Sym (Fin (n + 1)) d) :
     veroneseDegDeriv n d v (Pi.single j 1) s = eval v (pderiv j (veroneseDegPoly n d s)) := by
   classical
-  simp [veroneseDegDeriv, mvPolynomialDeriv, coordProj_apply, Pi.single_apply]
+  simp [veroneseDegDeriv, polyDeriv_apply, Pi.single_apply]
 
 /-- A point of `𝕜^{n+1}` whose coordinates are polynomials in parameters `x : σ → 𝕜`. -/
 def polyPoint {σ : Type*} (P : Fin (n + 1) → MvPolynomial σ 𝕜) (x : σ → 𝕜) : Fin (n + 1) → 𝕜 :=
@@ -485,9 +486,9 @@ def polyPoint {σ : Type*} (P : Fin (n + 1) → MvPolynomial σ 𝕜) (x : σ �
 theorem holdsGenerically_le_finrank {ι σ : Type*} [Fintype ι] (S : Set (Sym (Fin (n + 1)) d))
     (P : ι → Fin (n + 1) → MvPolynomial σ 𝕜) {m : ℕ} (x₀ : σ → 𝕜)
     (h : m ≤ Module.finrank 𝕜 (monoSpan n d S ⊔
-      ⨆ k, (veroneseDegParam n d (polyPoint (P k) x₀)).tangentSpace : Submodule 𝕜 _)) :
+      ⨆ k, (veroneseTangent n d (polyPoint (P k) x₀)) : Submodule 𝕜 _)) :
     HoldsGenerically σ fun x => m ≤ Module.finrank 𝕜 (monoSpan n d S ⊔
-      ⨆ k, (veroneseDegParam n d (polyPoint (P k) x)).tangentSpace : Submodule 𝕜 _) := by
+      ⨆ k, (veroneseTangent n d (polyPoint (P k) x)) : Submodule 𝕜 _) := by
   classical
   -- the matrix whose columns are the monomials of `S` and the coordinate derivatives
   let M : Matrix (Sym (Fin (n + 1)) d) (S ⊕ ι × Fin (n + 1)) (MvPolynomial σ 𝕜) :=
@@ -495,7 +496,7 @@ theorem holdsGenerically_le_finrank {ι σ : Type*} [Fintype ι] (S : Set (Sym (
       | .inl s' => if s = s' then 1 else 0
       | .inr (k, j) => bind₁ (P k) (pderiv j (veroneseDegPoly n d s))
   have hspan : ∀ x : σ → 𝕜, Module.finrank 𝕜 (monoSpan n d S ⊔
-      ⨆ k, (veroneseDegParam n d (polyPoint (P k) x)).tangentSpace : Submodule 𝕜 _)
+      ⨆ k, (veroneseTangent n d (polyPoint (P k) x)) : Submodule 𝕜 _)
         = (M.map (eval x)).rank := by
     intro x
     have hcol : (M.map (eval x)).col = Sum.elim (fun s' : S => Pi.single (s' : Sym _ d) 1)
@@ -511,7 +512,7 @@ theorem holdsGenerically_le_finrank {ι σ : Type*} [Fintype ι] (S : Set (Sym (
         rw [eval₂Hom_bind₁]
         rfl
     have heq : (monoSpan n d S ⊔
-        ⨆ k, (veroneseDegParam n d (polyPoint (P k) x)).tangentSpace : Submodule 𝕜 _)
+        ⨆ k, (veroneseTangent n d (polyPoint (P k) x)) : Submodule 𝕜 _)
           = Submodule.span 𝕜 (Set.range (M.map (eval x)).col) := by
       rw [hcol, Set.Sum.elim_range, Submodule.span_union, monoSpan_eq_span,
         Set.image_eq_range]

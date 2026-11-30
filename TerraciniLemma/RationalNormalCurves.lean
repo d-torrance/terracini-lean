@@ -14,8 +14,8 @@ of degree `r`. Its affine chart is `t ↦ (t, t², …, tʳ) ⊆ 𝕜^r`.
 This file contains the case `r = 2`, the plane conic (parabola), and the case
 `r = 3`, the twisted cubic. Further rational normal curve examples can be
 added here following the same `parabolaParamPair`/`twistedCubicParamPair`
-pattern. (For Veronese varieties `v_d(ℙⁿ)` with `n ≥ 2`, see
-`TerraciniLemma.VeroneseGeneral` and `TerraciniLemma.VeroneseDegree`.)
+pattern. (For Veronese varieties `v_d(ℙⁿ)` in general, see `TerraciniLemma.VeroneseDegree` and
+`TerraciniLemma.VeroneseCone`.)
 -/
 
 @[expose] public section
@@ -23,7 +23,7 @@ pattern. (For Veronese varieties `v_d(ℙⁿ)` with `n ≥ 2`, see
 /-!
 ## Example: Terracini's Lemma for a plane conic
 
-As a concrete sanity check, we apply `terraciniLemma` to the simplest
+As a concrete sanity check, we apply `eq_iSup_tangentSpace_of_finrank_le` to the simplest
 nontrivial case: the standard parabola X = {(t, t²) : t ∈ 𝕜} ⊆ 𝕜², the
 affine picture of a smooth conic (a rational normal curve of degree 2), for
 an arbitrary `NontriviallyNormedField 𝕜` of characteristic zero (e.g. `ℝ` or
@@ -48,7 +48,7 @@ never span `𝕜²`).
 computation: it does not descend via `Submodule.projectivization`
 (`TerraciniLemma.Projective`) to a statement about `ℙ(σ₂(v₂(ℙ¹)))`. For that,
 one would need to redo the computation in the cone `𝕜³`, as
-`TerraciniLemma.VeroneseGeneral` does for `v₂(ℙⁿ)`.
+`TerraciniLemma.VeroneseCone` does for `v_d(ℙⁿ)`.
 -/
 
 noncomputable section ParabolaExample
@@ -143,7 +143,7 @@ theorem parabola_terracini (t₁ t₂ : 𝕜) (h : t₁ ≠ t₂) :
         (combinedDerivative (v := ![parabola t₁, parabola t₂])
           (parabolaParamPair t₁ t₂)).toLinearMap) :=
     le_of_eq (by rw [hrange])
-  exact terraciniLemma ![parabola t₁, parabola t₂]
+  exact eq_iSup_tangentSpace_of_finrank_le ![parabola t₁, parabola t₂]
     (parabolaParamPair t₁ t₂) ⊤ le_top hgeneric
 
 /-- Sanity check: the parabola example specializes to `ℂ` for free. -/
@@ -316,7 +316,7 @@ theorem twistedCubic_terracini :
         (v := ![twistedCubic (0 : 𝕜), twistedCubic 1])
         (twistedCubicParamPair 0 1)).toLinearMap) :=
     le_of_eq (by rw [range_combinedDerivative_twistedCubic])
-  exact terraciniLemma ![twistedCubic (0 : 𝕜), twistedCubic 1]
+  exact eq_iSup_tangentSpace_of_finrank_le ![twistedCubic (0 : 𝕜), twistedCubic 1]
     (twistedCubicParamPair 0 1) (LinearMap.ker twistedCubicDefect.toLinearMap)
     hdominant_twistedCubic hgeneric
 

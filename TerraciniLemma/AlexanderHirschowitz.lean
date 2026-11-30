@@ -1,11 +1,10 @@
 module
 
 public import TerraciniLemma.AlexanderHirschowitzCubic
-public import TerraciniLemma.VeroneseGeneral
 public import TerraciniLemma.AHArith
 
 /-!
-# The Alexander–Hirschowitz exceptional cases, at general points
+# The Alexander–Hirschowitz exceptional cases
 
 The Alexander–Hirschowitz theorem says that `σ_r(v_d(ℙⁿ))` has the expected dimension
 `min(N, r(n+1)) - 1` except in the following cases, where it is **defective**:
@@ -14,21 +13,22 @@ The Alexander–Hirschowitz theorem says that `σ_r(v_d(ℙⁿ))` has the expect
 * `(n, d, r) = (2, 4, 5), (3, 4, 9), (4, 4, 14)` (quartics);
 * `(n, d, r) = (4, 3, 7)` (cubics).
 
-This file proves the defectivity of every exceptional case **for general points**
-(`ForGeneralPoints`), following Brambilla–Ottaviani, *On the Alexander–Hirschowitz theorem*,
-J. Pure Appl. Algebra **212** (2008), §2. (The other direction, that every other case is
-non-defective, is `alexanderHirschowitz` in `TerraciniLemma.AlexanderHirschowitzGeneral`.) By
-Terracini's Lemma, defectivity of `σ_r` at general
-points is defectivity of the span of the tangent spaces at `r` general points of the cone, which
-is what `IsDefective` measures.
+This file proves that every exceptional case is defective, following Brambilla–Ottaviani, *On
+the Alexander–Hirschowitz theorem*, J. Pure Appl. Algebra **212** (2008), §2, and the full
+theorem for quadrics. (The other direction, that every other case is non-defective, is
+`alexanderHirschowitz` in `TerraciniLemma.AlexanderHirschowitzGeneral`.)
 
-* **Quartics** (§1). Since `r < binom(n+2, 2)`, some nonzero quadric `Q` passes through the `r`
-  points; then `Q²` is a nonzero quartic singular at all of them, so the tangent spaces lie in a
-  hyperplane (`finrank_iSup_tangentSpace_le_of_singular`). Here no genericity is needed beyond
-  the points being nonzero.
-* **Quadrics** (§2). Transferred from `isDefective_veroneseGeneral_of_linearIndependent` (the
-  `Sym2` model of `v₂(ℙⁿ)`) to the `Sym _ 2` model used here, along the identification
-  `Sym2 α ≃ Sym α 2`. General points are linearly independent.
+* **Squares of forms** (§1). If a nonzero form `F` of degree `e` vanishes at the points, then
+  `F²` is a nonzero form of degree `2e` singular at all of them, so the tangent spaces to the
+  cone over `v_{2e}` lie in a hyperplane (`finrank_iSup_veroneseTangent_le_of_sq`).
+* **Quartics** (§1). Since `r < binom(n+2, 2)`, some nonzero quadric passes through the `r`
+  points; square it.
+* **Quadrics** (§2), at every configuration of `2 ≤ r ≤ n` nonzero points. The span has
+  dimension at most `N - 1`, by the square of a linear form through the points (`r ≤ n`), and at
+  most `r(n+1) - 1`, because in degree `2` the differential is symmetric,
+  `dv(pᵢ)(pⱼ) = dv(pⱼ)(pᵢ)`, so the tangent vectors satisfy a linear relation
+  (`finrank_iSup_veroneseTangent_two_le`). For `r ≥ n + 1` the tangent spaces at the coordinate
+  points already fill the ambient space.
 * **Cubics** (in `TerraciniLemma.AlexanderHirschowitzCubic`). Seven general points of `ℙ⁴`
   lie on a rational normal quartic, and the cubic hypersurface `σ₂` of that curve is singular
   along it (`ah437_isDefective_general`).
@@ -40,20 +40,22 @@ is what `IsDefective` measures.
 
 noncomputable section AlexanderHirschowitz
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+open MvPolynomial
 
-/-! ### §1 — Quartics: `(2,4,5)`, `(3,4,9)`, `(4,4,14)` -/
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
+
+/-! ### §1 — Squares of forms, and quartics: `(2,4,5)`, `(3,4,9)`, `(4,4,14)` -/
 
 omit [CharZero 𝕜] in
-/-- Through any `r < binom(n+2,2)` points of `𝕜^{n+1}` passes a nonzero quadric: the `r`
-evaluation conditions on the `binom(n+2,2)`-dimensional space of quadrics have a common
-nonzero solution. -/
-theorem exists_quadric_through {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
-    (hr : r < (n + 2).choose 2) :
-    ∃ χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) 2 → 𝕜), χ ≠ 0 ∧
-      ∀ k, χ (veroneseDeg n 2 (p k)) = 0 := by
-  let ev : Module.Dual 𝕜 (Sym (Fin (n + 1)) 2 → 𝕜) →ₗ[𝕜] (Fin r → 𝕜) :=
-    { toFun := fun χ k => χ (veroneseDeg n 2 (p k))
+/-- Through any `r < binom(n+e,e)` points of `𝕜^{n+1}` passes a nonzero form of degree `e`: the
+`r` evaluation conditions on the `binom(n+e,e)`-dimensional space of forms have a common nonzero
+solution. -/
+theorem exists_form_through {n e r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
+    (hr : r < (n + e).choose e) :
+    ∃ χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) e → 𝕜), χ ≠ 0 ∧
+      ∀ k, χ (veroneseDeg n e (p k)) = 0 := by
+  let ev : Module.Dual 𝕜 (Sym (Fin (n + 1)) e → 𝕜) →ₗ[𝕜] (Fin r → 𝕜) :=
+    { toFun := fun χ k => χ (veroneseDeg n e (p k))
       map_add' := fun _ _ => rfl
       map_smul' := fun _ _ => rfl }
   have hker : LinearMap.ker ev ≠ ⊥ := LinearMap.ker_ne_bot_of_finrank_lt (by
@@ -61,152 +63,175 @@ theorem exists_quadric_through {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
   obtain ⟨χ, hχ, hχ0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hker
   exact ⟨χ, hχ0, fun k => congrFun hχ k⟩
 
+/-- **The square of a form is singular where the form vanishes.** If a nonzero form of degree `e`
+vanishes at the points `p k`, the tangent spaces to the cone over `v_{2e}(ℙⁿ)` at them span at
+most `binom(n+2e,2e) - 1` dimensions. -/
+theorem finrank_iSup_veroneseTangent_le_of_sq {n e r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
+    {χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) e → 𝕜)} (hχ : χ ≠ 0)
+    (hp : ∀ k, χ (veroneseDeg n e (p k)) = 0) :
+    Module.finrank 𝕜 (⨆ k, veroneseTangent n (e + e) (p k) : Submodule 𝕜 _)
+      ≤ (n + (e + e)).choose (e + e) - 1 := by
+  obtain ⟨χ₂, hχ₂⟩ := mul_mem_veroneseForms rfl
+    (⟨χ, rfl⟩ : veroneseFormOf n e χ ∈ veroneseForms n e) ⟨χ, rfl⟩
+  refine finrank_iSup_veroneseTangent_le_of_singular p (χ := χ₂) (P := formPoly χ ^ 2)
+    (fun x => ?_) ?_ fun k j => ?_
+  · rw [map_pow, eval_formPoly, sq]
+    exact congrFun hχ₂ x
+  · obtain ⟨x, hx⟩ := exists_apply_veroneseDeg_ne_zero hχ
+    refine pow_ne_zero 2 fun h => hx ?_
+    rw [← eval_formPoly, h, map_zero]
+  · simp [eval_formPoly, hp]
+
 /-- **The quartic bound.** For *any* `r < binom(n+2,2)` points, the tangent spaces to the cone
 over `v₄(ℙⁿ)` at their images span at most `binom(n+4,4) - 1` dimensions: they all lie in the
 hyperplane dual to `Q²`, where `Q` is a quadric through the points. -/
-theorem finrank_iSup_tangentSpace_quartic_le {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
+theorem finrank_iSup_veroneseTangent_quartic_le {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
     (hr : r < (n + 2).choose 2) :
-    Module.finrank 𝕜 (⨆ k, (veroneseDegParam n 4 (p k)).tangentSpace : Submodule 𝕜 _)
-      ≤ (n + 4).choose 4 - 1 := by
-  obtain ⟨χ, hχ0, hχp⟩ := exists_quadric_through p hr
-  set Q := veroneseFormOf n 2 χ with hQ
-  refine finrank_iSup_tangentSpace_le_of_singular p (F := Q * Q)
-    (mul_mem_veroneseForms rfl ⟨χ, rfl⟩ ⟨χ, rfl⟩) ?_ fun k => ?_
-  · obtain ⟨x, hx⟩ := exists_apply_veroneseDeg_ne_zero hχ0
-    intro h
-    exact hx (mul_self_eq_zero.mp (congrFun h x))
-  · -- `d(Q²) = 2 Q dQ` vanishes where `Q` does.
-    have h := (hasFDerivAt_veroneseFormOf n 2 χ (p k)).mul
-      (hasFDerivAt_veroneseFormOf n 2 χ (p k))
-    have hq : Q (p k) = 0 := hχp k
-    rw [← hQ, hq] at h
-    refine h.congr_fderiv (ContinuousLinearMap.ext fun w => ?_)
-    simp
+    Module.finrank 𝕜 (⨆ k, veroneseTangent n 4 (p k) : Submodule 𝕜 _) ≤ (n + 4).choose 4 - 1 := by
+  obtain ⟨χ, hχ0, hχp⟩ := exists_form_through p hr
+  exact finrank_iSup_veroneseTangent_le_of_sq (e := 2) p hχ0 hχp
 
 /-- **Quartic defectivity.** If `r < binom(n+2,2)` but `binom(n+4,4) ≤ r(n+1)`, then
 `σ_r(v₄(ℙⁿ))` is defective at every `r`-tuple of nonzero points. The two inequalities hold
 exactly for `(n, r) = (2, 5), (3, 9), (4, 14)`. -/
 theorem isDefective_quartic {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜) (hp : ∀ k, p k ≠ 0)
     (hr : r < (n + 2).choose 2) (hN : (n + 4).choose 4 ≤ r * (n + 1)) :
-    IsDefective (fun k => (veroneseDegParam n 4 (p k)).tangentSpace) :=
-  isDefective_of_finrank_le (by norm_num) p hp hN (finrank_iSup_tangentSpace_quartic_le p hr)
+    IsDefective (fun k => veroneseTangent n 4 (p k)) :=
+  isDefective_of_finrank_le (by norm_num) p hp hN (finrank_iSup_veroneseTangent_quartic_le p hr)
 
 /-- `σ₅(v₄(ℙ²))` is defective at general points (the `(2,4,5)` case). -/
 theorem ah245_isDefective_general :
     ForGeneralPoints (𝕜 := 𝕜) 5 3
-      (fun p => IsDefective (fun k => (veroneseDegParam 2 4 (p k)).tangentSpace)) :=
+      (fun p => IsDefective (fun k => veroneseTangent 2 4 (p k))) :=
   ForGeneralPoints.ne_zero.mono fun p hp => isDefective_quartic p hp (by decide) (by decide)
 
 /-- `σ₉(v₄(ℙ³))` is defective at general points (the `(3,4,9)` case). -/
 theorem ah349_isDefective_general :
     ForGeneralPoints (𝕜 := 𝕜) 9 4
-      (fun p => IsDefective (fun k => (veroneseDegParam 3 4 (p k)).tangentSpace)) :=
+      (fun p => IsDefective (fun k => veroneseTangent 3 4 (p k))) :=
   ForGeneralPoints.ne_zero.mono fun p hp => isDefective_quartic p hp (by decide) (by decide)
 
 /-- `σ₁₄(v₄(ℙ⁴))` is defective at general points (the `(4,4,14)` case). -/
 theorem ah4414_isDefective_general :
     ForGeneralPoints (𝕜 := 𝕜) 14 5
-      (fun p => IsDefective (fun k => (veroneseDegParam 4 4 (p k)).tangentSpace)) :=
+      (fun p => IsDefective (fun k => veroneseTangent 4 4 (p k))) :=
   ForGeneralPoints.ne_zero.mono fun p hp => isDefective_quartic p hp (by decide) (by decide)
 
 /-! ### §2 — Quadrics: `d = 2`, `2 ≤ r ≤ n` -/
 
 omit [CharZero 𝕜] in
-/-- The two models of the ambient space of `v₂(ℙⁿ)` — `Sym2 (Fin (n+1)) → 𝕜`
-(`TerraciniLemma.VeroneseGeneral`) and `Sym (Fin (n+1)) 2 → 𝕜` (`TerraciniLemma.VeroneseDegree`)
-— identified along `Sym2.equivSym`. -/
-def sym2AmbientEquiv (n : ℕ) : (Sym2 (Fin (n + 1)) → 𝕜) ≃ₗ[𝕜] (Sym (Fin (n + 1)) 2 → 𝕜) :=
-  LinearEquiv.funCongrLeft 𝕜 𝕜 (Sym2.equivSym (Fin (n + 1))).symm
+/-- In degree `2`, the differential at the monomial `x_c x_d` is `v_c w_d + v_d w_c`. -/
+theorem veroneseDegDeriv_two_apply {n : ℕ} (v w : Fin (n + 1) → 𝕜) (c d : Fin (n + 1)) :
+    veroneseDegDeriv n 2 v w (Sym2.equivSym _ s(c, d)) = v c * w d + v d * w c := by
+  classical
+  have hpoly : veroneseDegPoly n 2 (Sym2.equivSym _ s(c, d)) = (X c * X d : MvPolynomial _ 𝕜) := by
+    have hval : ((Sym2.equivSym (Fin (n + 1)) s(c, d) : Sym (Fin (n + 1)) 2) :
+        Multiset (Fin (n + 1))) = {c, d} := rfl
+    simp [veroneseDegPoly, hval]
+  show polyDeriv _ v w = _
+  rw [hpoly, polyDeriv_apply]
+  simp [pderiv_X, Pi.single_apply, add_mul, Finset.sum_add_distrib, apply_ite (eval v), ite_mul,
+    Finset.sum_ite_eq]
 
 omit [CharZero 𝕜] in
-/-- `sym2AmbientEquiv` as a continuous linear map (a reindexing of coordinates). -/
-def sym2AmbientCLM (n : ℕ) : (Sym2 (Fin (n + 1)) → 𝕜) →L[𝕜] (Sym (Fin (n + 1)) 2 → 𝕜) :=
-  ContinuousLinearMap.pi fun s => ContinuousLinearMap.proj ((Sym2.equivSym (Fin (n + 1))).symm s)
-
-omit [CharZero 𝕜] in
-/-- The two cone parametrizations of `v₂(ℙⁿ)` agree under `sym2AmbientEquiv`. -/
-theorem veroneseDeg_two_eq (n : ℕ) (v : Fin (n + 1) → 𝕜) :
-    veroneseDeg n 2 v = sym2AmbientCLM n (veroneseGeneral n v) := by
+/-- In degree `2` the differential is symmetric: `dv(v)(w) = dv(w)(v)`. -/
+theorem veroneseDegDeriv_two_comm {n : ℕ} (v w : Fin (n + 1) → 𝕜) :
+    veroneseDegDeriv n 2 v w = veroneseDegDeriv n 2 w v := by
   funext s
   obtain ⟨z, rfl⟩ := (Sym2.equivSym (Fin (n + 1))).surjective s
   induction z using Sym2.ind with
-  | _ i j =>
-    have hval : ((Sym2.equivSym (Fin (n + 1)) s(i, j) : Sym (Fin (n + 1)) 2) :
-        Multiset (Fin (n + 1))) = {i, j} := rfl
-    simp [sym2AmbientCLM, veroneseDeg, veroneseDegPoly, hval, veroneseGeneral,
-      veroneseGeneralPoly]
+  | _ c d => rw [veroneseDegDeriv_two_apply, veroneseDegDeriv_two_apply]; ring
 
 omit [CharZero 𝕜] in
-theorem veroneseDegDeriv_two_eq (n : ℕ) (v : Fin (n + 1) → 𝕜) :
-    veroneseDegDeriv n 2 v = (sym2AmbientCLM n).comp (veroneseGeneralDeriv n v) := by
-  have h := (sym2AmbientCLM (𝕜 := 𝕜) n).hasFDerivAt.comp v (hasFDerivAt_veroneseGeneral n v)
-  rw [show ⇑(sym2AmbientCLM (𝕜 := 𝕜) n) ∘ veroneseGeneral n = veroneseDeg n 2 from
-    funext fun v => (veroneseDeg_two_eq n v).symm] at h
-  exact (hasFDerivAt_veroneseDeg n 2 v).unique h
+/-- **The quadric relation.** In degree `2`, the tangent spaces at `r ≥ 2` nonzero points span
+at most `r(n+1) - 1` dimensions: `dv(p₀)(p₁) - dv(p₁)(p₀) = 0` is a linear relation among the
+tangent vectors. -/
+theorem finrank_iSup_veroneseTangent_two_le {n r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
+    (hr : 2 ≤ r) (hp : ∀ k, p k ≠ 0) :
+    Module.finrank 𝕜 (⨆ k, veroneseTangent n 2 (p k) : Submodule 𝕜 _) ≤ r * (n + 1) - 1 := by
+  classical
+  set Ψ := ∑ k, veroneseDegDeriv (𝕜 := 𝕜) n 2 (p k) ∘ₗ LinearMap.proj k
+  rw [show (⨆ k, veroneseTangent n 2 (p k)) = LinearMap.range Ψ from
+    iSup_range_eq_range_sum _]
+  have hΨ : ∀ k x, Ψ (Pi.single k x) = veroneseDegDeriv n 2 (p k) x := fun k x => by
+    simp [Ψ, Finset.sum_apply, Pi.single_apply, apply_ite (veroneseDegDeriv n 2 _)]
+  let i₀ : Fin r := ⟨0, by omega⟩
+  let i₁ : Fin r := ⟨1, by omega⟩
+  have hne : i₀ ≠ i₁ := by simp [i₀, i₁, Fin.ext_iff]
+  set w : Fin r → Fin (n + 1) → 𝕜 := Pi.single i₀ (p i₁) - Pi.single i₁ (p i₀)
+  have hw : w ∈ LinearMap.ker Ψ := by
+    rw [LinearMap.mem_ker, map_sub, hΨ, hΨ, veroneseDegDeriv_two_comm, sub_self]
+  have hw0 : w ≠ 0 := fun h => hp i₁ (by simpa [w, hne] using congrFun h i₀)
+  have hker : 0 < Module.finrank 𝕜 (LinearMap.ker Ψ) :=
+    Module.finrank_pos_iff_exists_ne_zero.mpr ⟨⟨w, hw⟩, by simpa using hw0⟩
+  have hdim := LinearMap.finrank_range_add_finrank_ker Ψ
+  have hdom : Module.finrank 𝕜 (Fin r → Fin (n + 1) → 𝕜) = r * (n + 1) := by
+    simp [Module.finrank_pi_fintype]
+  omega
 
-omit [CharZero 𝕜] in
-/-- The tangent spaces of the two models correspond under `sym2AmbientEquiv`. -/
-theorem tangentSpace_veroneseDegParam_two (n : ℕ) (v : Fin (n + 1) → 𝕜) :
-    (veroneseDegParam n 2 v).tangentSpace
-      = (veroneseGeneralParam n v).tangentSpace.map (sym2AmbientEquiv (𝕜 := 𝕜) n).toLinearMap := by
-  show LinearMap.range (veroneseDegDeriv (𝕜 := 𝕜) n 2 v).toLinearMap = _
-  rw [veroneseDegDeriv_two_eq]
-  show LinearMap.range ((sym2AmbientCLM (𝕜 := 𝕜) n).toLinearMap.comp
-    (veroneseGeneralDeriv (𝕜 := 𝕜) n v).toLinearMap) = _
-  rw [LinearMap.range_comp]
-  rfl
-
-/-- **Quadric defectivity.** For `2 ≤ r ≤ n` and any linearly independent `p₀, …, p_{r-1}`,
-`σ_r(v₂(ℙⁿ))` is defective, transported from
-`isDefective_veroneseGeneral_of_linearIndependent`. -/
-theorem isDefective_quadric_of_linearIndependent {n r : ℕ} (hrn : r ≤ n) (h2r : 2 ≤ r) (p : Fin r → Fin (n + 1) → 𝕜)
-    (hp : LinearIndependent 𝕜 p) :
-    IsDefective (fun k => (veroneseDegParam n 2 (p k)).tangentSpace) := by
-  have h := isDefective_veroneseGeneral_of_linearIndependent hrn p hp h2r
-  have hsup : (⨆ k, (veroneseDegParam n 2 (p k)).tangentSpace : Submodule 𝕜 _)
-      = (⨆ k, (veroneseGeneralParam n (p k)).tangentSpace).map
-        (sym2AmbientEquiv (𝕜 := 𝕜) n).toLinearMap := by
-    simp_rw [tangentSpace_veroneseDegParam_two, Submodule.map_iSup]
-  have hdim : ∀ k, Module.finrank 𝕜 (veroneseDegParam n 2 (p k)).tangentSpace
-      = Module.finrank 𝕜 (veroneseGeneralParam n (p k)).tangentSpace := fun k => by
-    rw [tangentSpace_veroneseDegParam_two, LinearEquiv.finrank_map_eq]
-  unfold IsDefective expectedDim at h ⊢
-  rw [hsup, LinearEquiv.finrank_map_eq, Finset.sum_congr rfl fun k _ => hdim k,
-    finrank_ambient_veroneseDeg]
-  rwa [finrank_ambient_veroneseGeneral] at h
+/-- **Quadric defectivity at every configuration** of `2 ≤ r ≤ n` nonzero points. -/
+theorem isDefective_quadric {n r : ℕ} (hrn : r ≤ n) (h2r : 2 ≤ r) (p : Fin r → Fin (n + 1) → 𝕜)
+    (hp : ∀ k, p k ≠ 0) :
+    IsDefective (fun k => veroneseTangent n 2 (p k)) := by
+  have h1 := finrank_iSup_veroneseTangent_two_le p h2r hp
+  obtain ⟨χ, hχ, hχp⟩ := exists_form_through (e := 1) p (by simp; omega)
+  have h2 : Module.finrank 𝕜 (⨆ k, veroneseTangent n 2 (p k) : Submodule 𝕜 _) ≤ (n + 2).choose 2 - 1 :=
+    finrank_iSup_veroneseTangent_le_of_sq (e := 1) p hχ hχp
+  have hN : 0 < (n + 2).choose 2 := Nat.choose_pos (by omega)
+  unfold IsDefective
+  rw [expectedDim_veroneseTangent (by norm_num) p hp]
+  beta_reduce
+  generalize Module.finrank 𝕜 ↥(⨆ k, veroneseTangent n 2 (p k)) = F at h1 h2 ⊢
+  generalize hMdef : r * (n + 1) = M at h1 ⊢
+  have hM : 2 ≤ M := by rw [← hMdef]; nlinarith
+  omega
 
 /-- `σ_r(v₂(ℙⁿ))` is defective at general points for `2 ≤ r ≤ n`. -/
 theorem quadric_isDefective_general {n r : ℕ} (hrn : r ≤ n) (h2r : 2 ≤ r) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1)
-      (fun p => IsDefective (fun k => (veroneseDegParam n 2 (p k)).tangentSpace)) :=
-  (ForGeneralPoints.linearIndependent (by omega)).mono fun p hp =>
-    isDefective_quadric_of_linearIndependent hrn h2r p hp
+      (fun p => IsDefective (fun k => veroneseTangent n 2 (p k))) :=
+  ForGeneralPoints.ne_zero.mono fun p hp => isDefective_quadric hrn h2r p hp
 
-/-- **Quadric defectivity at every configuration** of `r` nonzero points, `2 ≤ r ≤ n`
-(including linearly dependent ones), by semicontinuity from general points. -/
-theorem isDefective_quadric {n r : ℕ} (hrn : r ≤ n) (h2r : 2 ≤ r) (p : Fin r → Fin (n + 1) → 𝕜)
-    (hp : ∀ k, p k ≠ 0) :
-    IsDefective (fun k => (veroneseDegParam n 2 (p k)).tangentSpace) :=
-  isDefective_of_forGeneralPoints (by norm_num) (quadric_isDefective_general hrn h2r) p hp
-
-/-- The tangent spaces at the `n + 1` coordinate points span the ambient space of `v₂(ℙⁿ)`
-(transported from `veroneseGeneral_sup_eq_top`). -/
-theorem iSup_tangentSpace_two_single_eq_top (n : ℕ) :
-    ⨆ j : Fin (n + 1), (veroneseDegParam n 2 (Pi.single j (1 : 𝕜))).tangentSpace = ⊤ := by
-  have h := veroneseGeneral_sup_eq_top (𝕜 := 𝕜) n
-  have hfam : ∀ j, (veroneseGeneralFamily (𝕜 := 𝕜) n (n + 1) le_rfl j).tangentSpace
-      = (veroneseGeneralParam n (Pi.single j (1 : 𝕜))).tangentSpace := fun j => by
-    simp [veroneseGeneralFamily, veroneseGeneralPt]
-  simp_rw [hfam] at h
-  simp_rw [tangentSpace_veroneseDegParam_two, ← Submodule.map_iSup, h, Submodule.map_top,
-    LinearEquiv.range]
+/-- The tangent spaces at the `n + 1` coordinate points span the ambient space of `v₂(ℙⁿ)`:
+`dv(e_a)(e_b)` is the coordinate vector of `x_a x_b`, doubled if `a = b`. -/
+theorem iSup_veroneseTangent_two_single_eq_top (n : ℕ) :
+    ⨆ j : Fin (n + 1), veroneseTangent n 2 (Pi.single j (1 : 𝕜)) = ⊤ := by
+  classical
+  have key : ∀ s, Pi.single s (1 : 𝕜) ∈ ⨆ j : Fin (n + 1), veroneseTangent n 2 (Pi.single j 1) := by
+    intro s
+    obtain ⟨z, rfl⟩ := (Sym2.equivSym (Fin (n + 1))).surjective s
+    induction z using Sym2.ind with
+    | _ a b =>
+    have hv : veroneseDegDeriv (𝕜 := 𝕜) n 2 (Pi.single a 1) (Pi.single b 1)
+        = (if a = b then 2 else 1 : 𝕜) • Pi.single (Sym2.equivSym _ s(a, b)) 1 := by
+      funext t
+      obtain ⟨z, rfl⟩ := (Sym2.equivSym (Fin (n + 1))).surjective t
+      induction z using Sym2.ind with
+      | _ c d =>
+      rw [veroneseDegDeriv_two_apply]
+      simp only [Pi.smul_apply, smul_eq_mul, Pi.single_apply,
+        (Sym2.equivSym (Fin (n + 1))).injective.eq_iff, Sym2.eq_iff]
+      split_ifs <;> norm_num at * <;> simp_all
+    have hmem : veroneseDegDeriv (𝕜 := 𝕜) n 2 (Pi.single a 1) (Pi.single b 1)
+        ∈ ⨆ j : Fin (n + 1), veroneseTangent n 2 (Pi.single j 1) :=
+      Submodule.mem_iSup_of_mem a ⟨_, rfl⟩
+    rw [hv] at hmem
+    have hc : (if a = b then 2 else 1 : 𝕜) ≠ 0 := by split_ifs <;> norm_num
+    have := Submodule.smul_mem _ (if a = b then 2 else 1 : 𝕜)⁻¹ hmem
+    rwa [smul_smul, inv_mul_cancel₀ hc, one_smul] at this
+  refine eq_top_iff.mpr fun f _ => ?_
+  rw [pi_eq_sum_univ f]
+  refine Submodule.sum_mem _ fun s _ => Submodule.smul_mem _ _ ?_
+  convert key s using 1
+  funext t
+  simp [Pi.single_apply, eq_comm]
 
 /-- **Quadric non-defectivity for `r ≥ n + 1` at general points**: at a configuration
 containing the `n + 1` coordinate points the tangent spaces already fill the ambient space, and
 semicontinuity spreads this to general points. -/
 theorem quadric_not_isDefective_general {n r : ℕ} (hr : n + 1 ≤ r) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1)
-      (fun p => ¬ IsDefective (fun k => (veroneseDegParam n 2 (p k)).tangentSpace)) := by
+      (fun p => ¬ IsDefective (fun k => veroneseTangent n 2 (p k))) := by
   -- the coordinate points `e₀, …, eₙ`, repeated cyclically
   let p₀ : Fin r → Fin (n + 1) → 𝕜 := fun k =>
     Pi.single (⟨k % (n + 1), Nat.mod_lt _ n.succ_pos⟩ : Fin (n + 1)) 1
@@ -215,18 +240,18 @@ theorem quadric_not_isDefective_general {n r : ℕ} (hr : n + 1 ≤ r) :
     show Pi.single _ 1 = _
     congr 1
     exact Fin.ext (Nat.mod_eq_of_lt j.2)
-  have htop : ⨆ k, (veroneseDegParam n 2 (p₀ k)).tangentSpace = ⊤ :=
-    eq_top_iff.mpr ((iSup_tangentSpace_two_single_eq_top n).symm.le.trans
+  have htop : ⨆ k, veroneseTangent n 2 (p₀ k) = ⊤ :=
+    eq_top_iff.mpr ((iSup_veroneseTangent_two_single_eq_top n).symm.le.trans
       (iSup_le fun j => le_iSup_of_le ⟨j, lt_of_lt_of_le j.2 hr⟩ (by rw [hp₀])))
   unfold IsDefective
   rw [htop, finrank_top, finrank_ambient_veroneseDeg, not_lt]
-  exact (expectedDim_veroneseDegParam_le p₀).trans (min_le_left _ _)
+  exact (expectedDim_veroneseTangent_le p₀).trans (min_le_left _ _)
 
 /-- **The Alexander–Hirschowitz theorem for quadrics**: for `r ≥ 1` general points,
 `σ_r(v₂(ℙⁿ))` is defective if and only if `2 ≤ r ≤ n`. -/
 theorem alexanderHirschowitz_quadric {n r : ℕ} (hr : 1 ≤ r) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
-      IsDefective (fun k => (veroneseDegParam n 2 (p k)).tangentSpace) ↔ 2 ≤ r ∧ r ≤ n) := by
+      IsDefective (fun k => veroneseTangent n 2 (p k)) ↔ 2 ≤ r ∧ r ≤ n) := by
   by_cases h : 2 ≤ r ∧ r ≤ n
   · exact (quadric_isDefective_general h.2 h.1).mono fun p hp => iff_of_true hp h
   rcases (by omega : r = 1 ∨ n + 1 ≤ r) with rfl | hr'
@@ -242,7 +267,7 @@ Terracini's Lemma) `σ_r(v_d(ℙⁿ))` has less than the expected dimension. -/
 theorem alexanderHirschowitz_exceptions_isDefective_general {n d r : ℕ}
     (h : IsAHException n d r) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1)
-      (fun p => IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace)) := by
+      (fun p => IsDefective (fun k => (veroneseTangent n d (p k)))) := by
   rcases h with ⟨rfl, h2r, hrn⟩ | h | h | h | h
   · exact quadric_isDefective_general hrn h2r
   all_goals
@@ -260,7 +285,7 @@ theorem IsAHException.one_le_d {n d r : ℕ} (h : IsAHException n d r) : 1 ≤ d
 points**, not just general ones: the generic defect propagates by semicontinuity. -/
 theorem alexanderHirschowitz_exceptions_isDefective {n d r : ℕ} (h : IsAHException n d r)
     (p : Fin r → Fin (n + 1) → 𝕜) (hp : ∀ k, p k ≠ 0) :
-    IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace) :=
+    IsDefective (fun k => (veroneseTangent n d (p k))) :=
   isDefective_of_forGeneralPoints h.one_le_d (alexanderHirschowitz_exceptions_isDefective_general h)
     p hp
 

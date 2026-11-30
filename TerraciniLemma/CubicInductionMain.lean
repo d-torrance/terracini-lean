@@ -2,6 +2,7 @@ module
 
 public import TerraciniLemma.CubicBaseCases
 public import Mathlib.Data.Nat.Choose.Basic
+public import Mathlib.Tactic.LinearCombination
 
 /-!
 # The induction for cubics
@@ -27,7 +28,7 @@ and `t ≡ 1 (mod 3)`, where `s₁(t)(t+5) < N(t)`, the statements `A_{0,0}` and
 
 noncomputable section CubicInductionMain
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-- The number of points that fill the ambient space of `v₃(ℙ^{t+4})`:
 `⌈N(t)/(t+5)⌉ = ⌈(t+7)(t+6)/6⌉`. -/

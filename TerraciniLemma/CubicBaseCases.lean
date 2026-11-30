@@ -1,7 +1,8 @@
 module
 
 public import TerraciniLemma.CubicInduction
-public import TerraciniLemma.RankCertificate
+public import TerraciniLemma.CertificateMatrices
+public import MacauleanMathlib.RankCertificate
 
 /-!
 # Base cases of the cubic induction, from rank certificates
@@ -13,8 +14,8 @@ outside `P̂₀ + ⋯ + P̂_{i-1}` (`baseMatrix`), and check a rank certificate 
 Macaulay2.
 
 * §A — monomials `{a, b, c}` and the closed form of the tangent vectors of `v₃`;
-* §B — the computable side: rows (`baseRows`), the matrix (`baseMatrix`), and the validity
-  check of the located points (`validPoints`);
+* §B — the validity check of the located points (`validPoints`); the rows (`baseRows`) and the
+  matrix (`baseMatrix`) are in `TerraciniLemma.CertificateMatrices`;
 * §C — soundness: a certificate of full row rank gives `A_{i,K}(t) = everything`
   (`good_top_of_check`), and one of rank `r` gives `dim A_{0,K}(t) ≥ r`
   (`good_zero_of_check`).
@@ -26,7 +27,7 @@ noncomputable section CubicBaseCases
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Monomials and tangent vectors -/
 
@@ -86,39 +87,6 @@ end Monomials
 /-! ### §B — The computable side -/
 
 section Computable
-
-/-- Coordinate `a` lies in block `β`. -/
-def inBlockN (β a : ℕ) : Bool := 3 * β ≤ a && a < 3 * β + 3
-
-/-- The monomial `x_a x_b x_c` meets every block `β < i`, i.e. lies outside
-`P̂₀ + ⋯ + P̂_{i-1}`. -/
-def meetsBlocks (i a b c : ℕ) : Bool :=
-  (List.range i).all fun β => inBlockN β a || inBlockN β b || inBlockN β c
-
-/-- The rows: the monomials `x_a x_b x_c`, `a ≤ b ≤ c < N`, meeting every block `β < i`. -/
-def baseRows (N i : ℕ) : List (ℕ × ℕ × ℕ) :=
-  (List.range N).flatMap fun a => (List.range N).flatMap fun b => (List.range N).filterMap
-    fun c => if a ≤ b ∧ b ≤ c ∧ meetsBlocks i a b c then some (a, b, c) else none
-
-/-- `∂(x_a x_b x_c)/∂x_j` at the integer point `p`. -/
-def tangentEntry (p : List ℤ) (j a b c : ℕ) : ℤ :=
-  (if a = j then p.getD b 0 * p.getD c 0 else 0) + (if b = j then p.getD a 0 * p.getD c 0 else 0)
-    + (if c = j then p.getD a 0 * p.getD b 0 else 0)
-
-/-- Points listed by location: each entry is a location (a list of lattice indices) and the
-points placed there. -/
-abbrev LocatedPoints := List (List ℕ × List (List ℤ))
-
-/-- All the listed points. -/
-def allPoints (data : LocatedPoints) : List (List ℤ) := data.flatMap (·.2)
-
-/-- The matrix of the tangent vectors at the listed points (columns, one per point and
-coordinate direction: column `j + N k` is the `k`-th point in direction `j`), restricted to the
-rows `baseRows N i`. It is given by its entries, which the kernel computes directly from the
-monomial and the point (this is much cheaper than indexing into a computed list of rows). -/
-def baseMatrix (N i : ℕ) (data : LocatedPoints) (r col : ℕ) : ℤ :=
-  tangentEntry ((allPoints data).getD (col / N) []) (col % N) ((baseRows N i).getD r (0, 0, 0)).1
-    ((baseRows N i).getD r (0, 0, 0)).2.1 ((baseRows N i).getD r (0, 0, 0)).2.2
 
 /-- The listed points form part of a configuration on `K` lattice spaces at level `t`: the
 locations are distinct (and listed in increasing order), lie in `{0, …, K-1}`, each location
@@ -293,8 +261,8 @@ spaces at the listed points, restricted to the row monomials. -/
 theorem rank_le_finrank_map {n i : ℕ} (data : LocatedPoints) :
     ((RankCertificate.toMatrix (baseMatrix (n + 1) i data) (baseRows (n + 1) i).length
         ((allPoints data).length * (n + 1))).map (Int.cast : ℤ → 𝕜)).rank
-      ≤ Module.finrank 𝕜 ((⨆ k : Fin (allPoints data).length, (veroneseDegParam n 3
-          (fun x => (((allPoints data)[k].getD x 0 : ℤ) : 𝕜))).tangentSpace).map
+      ≤ Module.finrank 𝕜 ((⨆ k : Fin (allPoints data).length, (veroneseTangent n 3
+          (fun x => (((allPoints data)[k].getD x 0 : ℤ) : 𝕜)))).map
         (rowSelect n i)) := by
   rw [Matrix.rank_eq_finrank_span_cols]
   refine Submodule.finrank_mono (Submodule.span_le.mpr ?_)
@@ -311,8 +279,8 @@ theorem rank_le_finrank_map {n i : ℕ} (data : LocatedPoints) :
 
 /-- The span of the tangent spaces at the listed points. -/
 def listedSpan (n : ℕ) (data : LocatedPoints) : Submodule 𝕜 (Sym (Fin (n + 1)) 3 → 𝕜) :=
-  ⨆ k : Fin (allPoints data).length, (veroneseDegParam n 3
-    (fun x => (((allPoints data)[k].getD x 0 : ℤ) : 𝕜))).tangentSpace
+  ⨆ k : Fin (allPoints data).length, (veroneseTangent n 3
+    (fun x => (((allPoints data)[k].getD x 0 : ℤ) : 𝕜)))
 
 /-- **Full row rank.** If a certificate shows that the tangent vectors at the listed points,
 restricted to the monomials outside `P̂₀ + ⋯ + P̂_{i-1}`, have full row rank, then their span
@@ -323,7 +291,7 @@ theorem map_restrict_eq_top_of_check {i : ℕ} {data : LocatedPoints} {c : RankC
     (hR : c.rows.length = (baseRows (t + 4 + 1) i).length) :
     (listedSpan (𝕜 := 𝕜) (t + 4) data).map (coordRestrict (t + 4) 3 (latticeSet t i)ᶜ) = ⊤ := by
   classical
-  have hrank := (RankCertificate.le_rank_of_check (𝕜 := 𝕜) hc).trans (rank_le_finrank_map data)
+  have hrank := (RankCertificate.le_rank_of_check (K := 𝕜) hc).trans (rank_le_finrank_map data)
   rw [hR] at hrank
   have htop : (listedSpan (𝕜 := 𝕜) (t + 4) data).map (rowSelect (t + 4) i) = ⊤ :=
     Submodule.eq_top_of_finrank_eq (le_antisymm (Submodule.finrank_le _)
@@ -347,12 +315,12 @@ omit [CharZero 𝕜] in
 theorem exists_param_listedSpan_le {data : LocatedPoints}
     (hv : validPoints s t K data = true) :
     ∃ x₀ : Param s t K → 𝕜, listedSpan (t + 4) data
-      ≤ ⨆ σ, (veroneseDegParam (t + 4) 3 (configPoint x₀ σ)).tangentSpace := by
+      ≤ ⨆ σ, (veroneseTangent (t + 4) 3 (configPoint x₀ σ)) := by
   obtain ⟨x₀, hx₀⟩ := exists_param_of_valid (𝕜 := 𝕜) hv
   refine ⟨x₀, iSup_le fun k => ?_⟩
   obtain ⟨σ, hσ⟩ := hx₀ _ (List.getElem_mem k.2)
   exact le_iSup_of_le σ (le_of_eq (congrArg (fun v =>
-    (veroneseDegParam (𝕜 := 𝕜) (t + 4) 3 v).tangentSpace) hσ.symm))
+    (veroneseTangent (𝕜 := 𝕜) (t + 4) 3 v)) hσ.symm))
 
 /-- **Base case, superabundant form.** If the listed points are valid and a certificate shows
 that their tangent vectors, restricted to the monomials outside `P̂₀ + ⋯ + P̂_{i-1}`, have full
@@ -379,7 +347,7 @@ theorem good_zero_of_check {data : LocatedPoints} (hv : validPoints s t K data =
     Good 𝕜 s t K 0 c.rows.length := by
   obtain ⟨x₀, hx₀⟩ := exists_param_listedSpan_le (𝕜 := 𝕜) hv
   refine Good.of_point x₀ ?_
-  calc c.rows.length ≤ _ := RankCertificate.le_rank_of_check (𝕜 := 𝕜) hc
+  calc c.rows.length ≤ _ := RankCertificate.le_rank_of_check (K := 𝕜) hc
     _ ≤ _ := rank_le_finrank_map data
     _ ≤ Module.finrank 𝕜 (listedSpan (𝕜 := 𝕜) (t + 4) data) := Submodule.finrank_map_le _ _
     _ ≤ _ := Submodule.finrank_mono (le_sup_of_le_right hx₀)
@@ -444,7 +412,7 @@ theorem good_of_check {i : ℕ} {data : LocatedPoints} (hv : validPoints s t K d
     Good 𝕜 s t K i ((t + 7).choose 3 - (baseRows (t + 4 + 1) i).length + c.rows.length) := by
   obtain ⟨x₀, hx₀⟩ := exists_param_listedSpan_le (𝕜 := 𝕜) hv
   refine Good.of_point x₀ ?_
-  have hrank := (RankCertificate.le_rank_of_check (𝕜 := 𝕜) hc).trans
+  have hrank := (RankCertificate.le_rank_of_check (K := 𝕜) hc).trans
     ((rank_le_finrank_map data).trans (finrank_map_rowSelect_le _))
   calc _ ≤ Module.finrank 𝕜 (monoSpan (𝕜 := 𝕜) (t + 4) 3 (latticeSet t i))
         + Module.finrank 𝕜 ((listedSpan (𝕜 := 𝕜) (t + 4) data).map
@@ -561,29 +529,29 @@ theorem good_three (ps : Fin 3 → Fin 3 → List ℤ)
   set W := listedSpan (𝕜 := 𝕜) (4 + 4) (uniformData ps)
   have hfill := map_restrict_eq_top_of_check (𝕜 := 𝕜) hc hR
   -- they are the points `P jc`
-  have hW : W ≤ ⨆ jc, (veroneseDegParam (4 + 4) 3 (P jc)).tangentSpace := iSup_le fun k => by
+  have hW : W ≤ ⨆ jc, (veroneseTangent (4 + 4) 3 (P jc)) := iSup_le fun k => by
     obtain ⟨e, he, hq⟩ := List.mem_flatMap.mp (List.getElem_mem k.2 :
       (allPoints (uniformData ps))[k] ∈ allPoints (uniformData ps))
     obtain ⟨j, -, rfl⟩ := List.mem_map.mp he
     obtain ⟨c, -, hc'⟩ := List.mem_map.mp hq
     refine le_iSup_of_le (j, c) (le_of_eq (congrArg (fun v =>
-      (veroneseDegParam (𝕜 := 𝕜) (4 + 4) 3 v).tangentSpace) ?_))
+      (veroneseTangent (𝕜 := 𝕜) (4 + 4) 3 v)) ?_))
     funext x
     simp only [P, hc']
     rfl
   -- pushed to level `t`, they are configuration points
-  have hpush : W.map (pushAlong (𝕜 := 𝕜) (d := 3) ι).toLinearMap
-      ≤ ⨆ σ, (veroneseDegParam (t + 4) 3 (configPoint x₀ σ)).tangentSpace := by
+  have hpush : W.map (pushAlong (𝕜 := 𝕜) (d := 3) ι)
+      ≤ ⨆ σ, (veroneseTangent (t + 4) 3 (configPoint x₀ σ)) := by
     refine (Submodule.map_mono hW).trans ?_
     rw [Submodule.map_iSup]
-    refine iSup_le fun jc => (map_tangentSpace_pushAlong_le hι (P jc)).trans ?_
+    refine iSup_le fun jc => (map_veroneseTangent_pushAlong_le hι (P jc)).trans ?_
     exact le_iSup_of_le (τ jc) (le_of_eq (congrArg (fun v =>
-      (veroneseDegParam (𝕜 := 𝕜) (t + 4) 3 v).tangentSpace) (hx₀ jc).symm))
+      (veroneseTangent (𝕜 := 𝕜) (t + 4) 3 v)) (hx₀ jc).symm))
   -- the monomials meeting all three blocks come from level `4`
   have hcompl : ∀ m' : Sym (Fin (4 + 4 + 1)) 3, m' ∈ (latticeSet 4 3)ᶜ →
       Sym.map ι m' ∈ (latticeSet t 3)ᶜ := fun m' hm' =>
     map_castLE_mem_compl (m := 4 + 4) (n := t + 4) (by omega) hm'
-  have htransfer : (W.map (pushAlong (𝕜 := 𝕜) (d := 3) ι).toLinearMap).map
+  have htransfer : (W.map (pushAlong (𝕜 := 𝕜) (d := 3) ι)).map
       (coordRestrict (t + 4) 3 (latticeSet t 3)ᶜ) = ⊤ := by
     rw [eq_top_iff]
     rintro g -

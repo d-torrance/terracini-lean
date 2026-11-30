@@ -7,7 +7,7 @@ public import Mathlib.LinearAlgebra.Projectivization.Subspace
 # §5 (continued) — The projective formulation
 
 `TerraciniLemma/Core.lean` works entirely with affine cones `X̂ ⊆ E`: secant
-varieties, tangent spaces, and `terraciniLemma` itself are all subsets/submodules
+varieties, tangent spaces, and Terracini's Lemma itself are all subsets/submodules
 of a normed vector space `E`. This file descends that result to the projective
 statement
 
@@ -42,8 +42,8 @@ with no new mathematical content.
 The descent above is only the *intended* statement
 `T_{[p]} σᵣ(X) = ⟨T_{[p₁]}X, …⟩` when `E` is literally the affine cone over the
 projective variety `X` (so that `ℙ(E)` is the ambient projective space containing
-`X`). This holds for the Veronese varieties (e.g. `TerraciniLemma.VeroneseGeneral`, where
-`E = Sym2 (Fin (n+1)) → 𝕜` is the cone over `v₂(ℙⁿ)`). It does *not* hold for the
+`X`). This holds for the Veronese varieties (`TerraciniLemma.VeroneseCone`, where
+`E = Sym (Fin (n+1)) d → 𝕜` is the cone over `v_d(ℙⁿ)`). It does *not* hold for the
 affine-*chart* examples
 (`TerraciniLemma.RationalNormalCurves`'s parabola/twisted cubic,
 `TerraciniLemma.Segre`, `TerraciniLemma.EllipticCurve`), whose ambient spaces
@@ -76,7 +76,7 @@ theorem projectivization_iSup {ι : Type*} (S : ι → Submodule 𝕜 E) :
     Submodule.projectivization (⨆ i, S i) = ⨆ i, Submodule.projectivization (S i) :=
   OrderIso.map_iSup Submodule.projectivization S
 
-/-- **Terracini's Lemma, projective form.** A direct corollary of `terraciniLemma`:
+/-- **Terracini's Lemma, projective form.** A direct corollary of `eq_iSup_tangentSpace_of_finrank_le`:
 applying the order isomorphism `Submodule.projectivization` to both sides of
 `T = ⨆ i, (param i).tangentSpace` gives the projective statement
 `ℙ(T) = ⨆ i, ℙ((param i).tangentSpace)`. See the module docstring for the
@@ -90,7 +90,7 @@ theorem terraciniLemma_projective {r : ℕ} {X : Set E} [FiniteDimensional 𝕜 
     (hgeneric : Module.finrank 𝕜 T ≤
         Module.finrank 𝕜 (LinearMap.range (combinedDerivative (v := v) param).toLinearMap)) :
     Submodule.projectivization T = ⨆ i : Fin r, (param i).projectiveTangentSpace := by
-  rw [terraciniLemma v param T hdominant hgeneric]
+  rw [eq_iSup_tangentSpace_of_finrank_le v param T hdominant hgeneric]
   exact projectivization_iSup _
 
 end

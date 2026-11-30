@@ -1,6 +1,7 @@
 module
 
-public import TerraciniLemma.RankCertificate
+public import TerraciniLemma.CertificateMatrices
+public import MacauleanMathlib.RankCertificate
 public import TerraciniLemma.CubicLattice
 
 /-!
@@ -17,34 +18,11 @@ spaces at the points from below (`le_finrank_of_check`).
 
 namespace DegreeCertificate
 
-/-! ### §A — The computable side -/
-
-/-- `∂ x^s / ∂ xⱼ` at the integer point `p`, for a monomial `s` given by its variable indices. -/
-def monoEntry (p : List ℤ) (j : ℕ) (s : List ℕ) : ℤ :=
-  (s.count j : ℤ) * ((s.erase j).map fun a => p.getD a 0).prod
-
-/-- The matrix of tangent vectors at the points `pts` of `𝕜^N` (column `j + N k`: the `k`-th
-point, direction `eⱼ`), at the monomials `rows`. -/
-def degMatrix (N : ℕ) (rows : List (List ℕ)) (pts : List (List ℤ)) (r col : ℕ) : ℤ :=
-  monoEntry (pts.getD (col / N) []) (col % N) (rows.getD r [])
-
-/-- The nondecreasing lists of length `e` with entries `< N`, each starting at `≥ a`. -/
-def monosFrom (N : ℕ) : ℕ → ℕ → List (List ℕ)
-  | 0, _ => [[]]
-  | e + 1, a => ((List.range N).filter (a ≤ ·)).flatMap fun b => (monosFrom N e b).map (b :: ·)
-
-/-- All monomials of degree `e` in `N` variables. -/
-def allMonos (N e : ℕ) : List (List ℕ) := monosFrom N e 0
-
-/-- The rows are monomials of degree `e` in `N` variables. -/
-def validRows (N e : ℕ) (rows : List (List ℕ)) : Bool :=
-  rows.all fun s => s.length == e && s.all (· < N)
-
 /-! ### §B — Soundness -/
 
 section Soundness
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜] {n e : ℕ}
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜] {n e : ℕ}
 
 /-- The monomial of a valid row. -/
 def rowSym {rows : List (List ℕ)} (hv : validRows (n + 1) e rows = true) (r : Fin rows.length) :
@@ -86,10 +64,10 @@ theorem le_finrank_of_check {rows : List (List ℕ)} (hv : validRows (n + 1) e r
     (hc : RankCertificate.check (degMatrix (n + 1) rows pts) rows.length
       (pts.length * (n + 1)) c = true) :
     c.rows.length ≤ Module.finrank 𝕜 (⨆ k : Fin pts.length,
-      (veroneseDegParam n e (fun x => ((pts[k].getD x 0 : ℤ) : 𝕜))).tangentSpace :
+      (veroneseTangent n e (fun x => ((pts[k].getD x 0 : ℤ) : 𝕜))) :
         Submodule 𝕜 _) := by
   have h : ∀ s ∈ rows, s.length = e ∧ ∀ a ∈ s, a < n + 1 := by simpa [validRows] using hv
-  refine (RankCertificate.le_rank_of_check (𝕜 := 𝕜) hc).trans (le_trans ?_
+  refine (RankCertificate.le_rank_of_check (K := 𝕜) hc).trans (le_trans ?_
     (Submodule.finrank_map_le (rowSelect (𝕜 := 𝕜) hv) _))
   rw [Matrix.rank_eq_finrank_span_cols]
   refine Submodule.finrank_mono (Submodule.span_le.mpr ?_)

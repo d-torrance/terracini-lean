@@ -22,27 +22,9 @@ noncomputable section VeroneseLinear
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜] {n d : ℕ}
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜] {n d : ℕ}
 
 /-! ### §A — The induced map on the ambient space -/
-
-omit [CharZero 𝕜] in
-/-- A linear map of `𝕜^{n+1}` as a continuous linear map. -/
-def toCLM (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜)) :
-    (Fin (n + 1) → 𝕜) →L[𝕜] (Fin (n + 1) → 𝕜) :=
-  ContinuousLinearMap.pi fun a => ∑ b, L (Pi.single b 1) a • ContinuousLinearMap.proj b
-
-omit [CharZero 𝕜] in
-theorem toCLM_apply (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜)) (x : Fin (n + 1) → 𝕜) :
-    toCLM L x = L x := by
-  classical
-  funext a
-  rw [LinearMap.pi_apply_eq_sum_univ L x]
-  have hs : ∀ k : Fin (n + 1), (fun j : Fin (n + 1) => if k = j then (1 : 𝕜) else 0)
-      = Pi.single k 1 := fun k => by
-    funext j; simp only [Pi.single_apply]; split_ifs <;> simp_all [eq_comm]
-  simp only [hs]
-  simp [toCLM, Finset.sum_apply, mul_comm]
 
 omit [CharZero 𝕜] in
 /-- Each coordinate of `v_d ∘ L` is a form of degree `d`. -/
@@ -78,48 +60,29 @@ theorem symPow_veroneseDeg (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1)
   funext s
   exact congrFun (veroneseDeg_comp_mem_veroneseForms L d s).choose_spec p
 
-omit [CharZero 𝕜] in
-/-- `symPow L` as a continuous linear map. -/
-def symPowCLM (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜)) (d : ℕ) :
-    (Sym (Fin (n + 1)) d → 𝕜) →L[𝕜] (Sym (Fin (n + 1)) d → 𝕜) :=
-  ∑ s, (ContinuousLinearMap.proj s).smulRight (symPow L d (Pi.single s 1))
-
-omit [CharZero 𝕜] in
-theorem symPowCLM_apply (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜))
-    (f : Sym (Fin (n + 1)) d → 𝕜) : symPowCLM L d f = symPow L d f := by
-  classical
-  rw [LinearMap.pi_apply_eq_sum_univ (symPow L d) f]
-  simp only [symPowCLM, FunLike.coe_sum, Finset.sum_apply,
-    ContinuousLinearMap.smulRight_apply, ContinuousLinearMap.proj_apply]
-  refine Finset.sum_congr rfl fun s _ => ?_
-  congr 2
-  funext t
-  simp [Pi.single_apply, eq_comm]
-
-omit [CharZero 𝕜] in
 /-- `symPow L` maps tangent vectors to tangent vectors. -/
 theorem symPow_veroneseDegDeriv (L : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜))
     (p w : Fin (n + 1) → 𝕜) :
     symPow L d (veroneseDegDeriv n d p w) = veroneseDegDeriv n d (L p) (L w) := by
-  have h1 := (symPowCLM L d).hasFDerivAt.comp p (hasFDerivAt_veroneseDeg (𝕜 := 𝕜) n d p)
-  have h2 := (hasFDerivAt_veroneseDeg (𝕜 := 𝕜) n d (toCLM L p)).comp p (toCLM L).hasFDerivAt
-  rw [show ⇑(symPowCLM L d) ∘ veroneseDeg n d = veroneseDeg n d ∘ ⇑(toCLM L) from
-    funext fun q => by simp [symPowCLM_apply, symPow_veroneseDeg, toCLM_apply]] at h1
-  rw [toCLM_apply] at h2
-  have := congrArg (fun F : (Fin (n + 1) → 𝕜) →L[𝕜] _ => F w) (h1.unique h2)
-  simpa [symPowCLM_apply, toCLM_apply] using this
+  have := CharZero.infinite 𝕜
+  funext s
+  -- the coordinate `s` of `symPow L` is the form `p ↦ v_d(L p)(s)`
+  set χ := (veroneseDeg_comp_mem_veroneseForms L d s).choose
+  have hχ : ∀ x, eval (L x) (veroneseDegPoly n d s) = eval x (formPoly χ) := fun x => by
+    rw [eval_formPoly]
+    exact (congrFun (veroneseDeg_comp_mem_veroneseForms L d s).choose_spec x).symm
+  show χ (veroneseDegDeriv n d p w) = polyDeriv (veroneseDegPoly n d s) (L p) (L w)
+  rw [dual_veroneseDegDeriv, polyDeriv_linearMap L hχ]
 
 /-! ### §B — Spans of tangent spaces -/
 
-omit [CharZero 𝕜] in
 /-- A linear map with a left inverse does not lower the dimension of a span of tangent
 spaces. -/
 theorem finrank_iSup_tangentSpace_le_comp {ι : Type*} [Finite ι]
     {L L' : (Fin (n + 1) → 𝕜) →ₗ[𝕜] (Fin (n + 1) → 𝕜)} (hL : L' ∘ₗ L = LinearMap.id)
     (q : ι → Fin (n + 1) → 𝕜) :
-    Module.finrank 𝕜 ((⨆ i, (veroneseDegParam n d (q i)).tangentSpace : Submodule 𝕜 _))
-      ≤ Module.finrank 𝕜 ((⨆ i, (veroneseDegParam n d (L (q i))).tangentSpace :
-          Submodule 𝕜 _)) := by
+    Module.finrank 𝕜 (⨆ i, veroneseTangent n d (q i) : Submodule 𝕜 _)
+      ≤ Module.finrank 𝕜 (⨆ i, veroneseTangent n d (L (q i)) : Submodule 𝕜 _) := by
   have hLL : ∀ x, L' (L x) = x := fun x => congrArg (fun F => F x) hL
   refine (Submodule.finrank_mono ?_).trans (Submodule.finrank_map_le (symPow L' d) _)
   refine iSup_le fun i => ?_

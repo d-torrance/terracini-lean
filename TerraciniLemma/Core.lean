@@ -41,7 +41,7 @@ The file is organized into five sections:
   `range_combinedParam_eq_iSup`)
 * §2 — secant varieties (`secantSet`, `secantVariety`)
 * §3 — smooth local parametrizations and their tangent spaces (`LocalParam`)
-* §4 — the statement and proof of `terraciniLemma`
+* §4 — the statement and proof of Terracini's Lemma (`terraciniLemma_tangentCone`)
 * §5 — a sketch of the projective formulation
 -/
 
@@ -261,11 +261,11 @@ We now state and prove Terracini's Lemma. The theorem has two parts:
 combined parametrization Φ(u) = ∑ᵢ chartᵢ(uᵢ) at the product base point
 has image ∑ᵢ Im(tangentᵢ) = ∑ᵢ T_{vᵢ}X̂.
 
-**(B) Generic smoothness** (assumed as a hypothesis): The image of dΦ is
-contained in the tangent space T to σᵣ(X̂) at ∑ᵢ vᵢ (`hdominant`, easy), and
-dim T ≤ dim Im(dΦ) (`hgeneric`). For T the span of the tangent cone to σᵣ(X̂),
-`hdominant` is a theorem (`range_combinedDerivative_le_span_tangentConeAt`), and
-`terraciniLemma_tangentCone` needs only `hgeneric`. The latter is a dimension count — in
+**(B) Generic smoothness** (assumed as a hypothesis): for T the span of Mathlib's tangent
+cone to σᵣ(X̂) at ∑ᵢ vᵢ, the image of dΦ is contained in T
+(`range_combinedDerivative_le_span_tangentConeAt`, proved), and dim T ≤ dim Im(dΦ)
+(`hgeneric`, assumed). `terraciniLemma_tangentCone` needs only `hgeneric`; the linear algebra
+that turns the two inclusions into an equality is `eq_iSup_tangentSpace_of_finrank_le`. The latter is a dimension count — in
 practice obtained from a Jacobian-rank computation — and is the precise
 content of generic smoothness in characteristic zero: at a general point,
 the differential of a dominant map has rank equal to the dimension of the
@@ -295,18 +295,14 @@ def combinedDerivative {r : ℕ} {X : Set E} {v : Fin r → E}
     (Fin r → 𝔸) →L[𝕜] E :=
   ∑ i : Fin r, ((param i).tangent).comp (coordProj r i)
 
-/-- **Terracini's Lemma** (modulo generic smoothness).
+/-- **The linear algebra of Terracini's Lemma.** If a subspace `T` contains the image of the
+derivative `dΦ` of the addition map (`hdominant`) and has no bigger dimension (`hgeneric`), then
+`T = Im(dΦ) = T_{v₁}X̂ + ⋯ + T_{vᵣ}X̂`.
 
-    Let X̂ ⊆ E be the affine cone of a projective variety, and let
-    `T` be the Zariski tangent space to σᵣ(X̂) at ∑ vᵢ.
-
-    The proof combines:
-    - **Dominance** (`hdominant`): Im(dΦ) ≤ T              [because Φ maps into σᵣ(X̂)]
-    - **Generic smoothness** (`hgeneric`): dim T ≤ dim Im(dΦ)  [Jacobian-rank count]
-    - **Terracini computation** (proved): Im(dΦ) = ⨆ Im(Dfᵢ)
-
-    Together these give T = Im(dΦ) = ⨆ Im(Dfᵢ) = T_{v₁}X̂ + ⋯ + T_{vᵣ}X̂. -/
-theorem terraciniLemma {r : ℕ} {X : Set E} [FiniteDimensional 𝕜 E]
+Terracini's Lemma is the case where `T` is the tangent space to σᵣ(X̂) at `∑ vᵢ`: there
+`hdominant` holds because `Φ` maps into σᵣ(X̂) (`range_combinedDerivative_le_span_tangentConeAt`),
+and `hgeneric` is the content of generic smoothness (`terraciniLemma_tangentCone`). -/
+theorem eq_iSup_tangentSpace_of_finrank_le {r : ℕ} {X : Set E} [FiniteDimensional 𝕜 E]
     (v     : Fin r → E)
     (param : ∀ i, LocalParam (𝕜 := 𝕜) (𝔸 := 𝔸) X (v i))
     -- T is the Zariski tangent space to σᵣ(X̂) at ∑ vᵢ
@@ -375,8 +371,9 @@ theorem range_combinedDerivative_le_span_tangentConeAt {r : ℕ} {X : Set E}
   rw [← hΦu₀]
   exact tangentConeAt_mono hsub (hΦ.hasFDerivWithinAt.mapsTo_tangent_cone hw)
 
-/-- **Terracini's Lemma, tangent-cone form.** With `T` the linear span of the tangent cone to
-σᵣ(X̂) at `∑ vᵢ`, the dominance hypothesis of `terraciniLemma` is a theorem
+/-- **Terracini's Lemma** (modulo generic smoothness). With `T` the linear span of the tangent
+cone to σᵣ(X̂) at `∑ vᵢ`, the dominance hypothesis of `eq_iSup_tangentSpace_of_finrank_le` is a
+theorem
 (`range_combinedDerivative_le_span_tangentConeAt`), leaving only the generic-smoothness
 dimension count `hgeneric`. -/
 theorem terraciniLemma_tangentCone {r : ℕ} {X : Set E} [FiniteDimensional 𝕜 E]
@@ -387,7 +384,7 @@ theorem terraciniLemma_tangentCone {r : ℕ} {X : Set E} [FiniteDimensional 𝕜
       Module.finrank 𝕜 (LinearMap.range (combinedDerivative (v := v) param).toLinearMap)) :
     Submodule.span 𝕜 (tangentConeAt 𝕜 (secantVariety r X) (∑ i, v i)) =
       ⨆ i : Fin r, (param i).tangentSpace :=
-  terraciniLemma v param _
+  eq_iSup_tangentSpace_of_finrank_le v param _
     (range_combinedDerivative_le_span_tangentConeAt param) hgeneric
 
 /-- **Unconditional corollary.** If the tangent spaces `T_{vᵢ}X̂` already span `E`, the

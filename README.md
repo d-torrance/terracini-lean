@@ -17,14 +17,12 @@ dimension. The proof follows Brambilla–Ottaviani, with:
 ## The main theorem
 
 ```lean
-theorem alexanderHirschowitz (n d r : ℕ) (hd : 1 ≤ d) :
+theorem alexanderHirschowitz {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜] (n d r : ℕ) (hd : 1 ≤ d) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
-      IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace) ↔
-        IsAHException n d r)
+      IsDefective (fun k => veroneseTangent n d (p k)) ↔ IsAHException n d r)
 ```
 
-Here `𝕜` is any nontrivially normed field of characteristic zero (for example
-`ℝ` or `ℂ`). In words: for `r` general points of `𝕜^{n+1}`, the tangent spaces
+Here `𝕜` is any field of characteristic zero. In words: for `r` general points of `𝕜^{n+1}`, the tangent spaces
 to the cone over the Veronese variety `v_d(ℙⁿ)` at those points span a space of
 the expected dimension `min(binom(n+d, d), r(n+1))` unless `(n, d, r)` is one of
 the exceptions
@@ -37,8 +35,12 @@ and in the exceptions the span is smaller.
 
 - **Ambient space.** The ambient space of `v_d(ℙⁿ)` is
   `Sym (Fin (n+1)) d → 𝕜`, one coordinate per monomial of degree `d`.
-- **The points.** `veroneseDegParam n d p` is the cone parametrization at `p`,
-  and its `tangentSpace` is the image of the derivative.
+- **The tangent spaces.** `veroneseTangent n d p` is the tangent space to the
+  cone at `v_d(p)`: the image of the differential of `v ↦ (∏_{i ∈ s} vᵢ)_s`,
+  computed from formal partial derivatives (`TerraciniLemma.VeroneseDegree`).
+  Over a normed field such as `ℝ` or `ℂ` this is the tangent space of the local
+  parametrization in Terracini's Lemma (`tangentSpace_veroneseDegParam`), and
+  `alexanderHirschowitz_localParam` restates the theorem in that form.
 - **`IsDefective`** says that the span falls short of the expected dimension
   (`TerraciniLemma.Defect`).
 - **`ForGeneralPoints r m P`** says that `P` holds for every `r`-tuple of points
@@ -61,17 +63,21 @@ points, not just general ones (`alexanderHirschowitz_exceptions_isDefective`).
 ## How the proof goes
 
 **The exceptions** (`AlexanderHirschowitz`, `AlexanderHirschowitzCubic`,
-`VeroneseForms`, `VeroneseGeneral`). The singular-form bound: if a nonzero form
-of degree `d` is singular at the points, the tangent spaces lie in a
-hyperplane.
+`VeroneseForms`). The singular-form bound: if a nonzero form of degree `d` is
+singular at the points (its formal partial derivatives vanish there), the
+tangent spaces lie in a hyperplane.
 
 - *Quartics:* the square of a quadric through the points is such a form.
-- *Quadrics:* the tangent spaces at linearly independent points are computed
-  directly.
+- *Quadrics:* the square of a linear form through the `r ≤ n` points bounds the
+  span by `N - 1`, and in degree `2` the differential is symmetric,
+  `dv(pᵢ)(pⱼ) = dv(pⱼ)(pᵢ)`, which is a linear relation among the tangent
+  vectors and bounds it by `r(n+1) - 1`. This works at every configuration of
+  nonzero points.
 - *`(4, 3, 7)`:* seven general points of `ℙ⁴` lie on a rational normal quartic,
   whose secant variety is a cubic hypersurface (a Hankel determinant) singular
   along it. An explicit change of coordinates sends the curve to the moment
-  curve.
+  curve, and the chain rule for a linear change of variables
+  (`TerraciniLemma.PolyDeriv`) computes the partial derivatives.
 
 **Semicontinuity** (`Semicontinuity`, `VeroneseDegree`). Ranks of matrices of
 polynomials are lower semicontinuous, so a lower bound at one explicit
@@ -135,7 +141,9 @@ from `ℙ⁰`, `ℙ¹`, quadrics and cubics.
 cone to `σ̂_r(X̂)` at `∑ vᵢ`.
 
 The lemma itself (`terraciniLemma_tangentCone`) takes one hypothesis: the
-dimension count from generic smoothness of `Φ`, which is not in Mathlib. When
+dimension count from generic smoothness of `Φ`, which is not in Mathlib. (The
+linear algebra that turns the two inclusions into an equality is
+`eq_iSup_tangentSpace_of_finrank_le`.) When
 the tangent spaces span `E`, it holds automatically
 (`span_tangentConeAt_secantVariety_eq_top`). `TerraciniLemma.Projective`
 descends the statement to `ℙ(E)`.
@@ -151,25 +159,38 @@ Worked examples:
   function theorem.
 - **`PolynomialCalculus`:** the bridge between formal and Fréchet derivatives of
   polynomials that these examples use.
+- **`ExampleDefects`:** non-defectivity of the examples for every `r ≥ 2`.
 
 The curve and Segre examples work in affine charts rather than cones. Their
-module docstrings explain what that changes.
+module docstrings explain what that changes. The Alexander–Hirschowitz theorem
+does not depend on the examples.
 
 ## Rank certificates
 
 The base cases need lower bounds on the ranks of explicit integer matrices,
 some of size `166 × 166`.
 
+The certificate machinery is part of
+[Macaulean](https://github.com/Macaulean/Macaulean) (see its
+`docs/rank-certificates.md`); this project requires it through the
+`MacauleanMathlib` package.
+
 - **Certificate format.** A certificate consists of a square minor, given by
   row and column indices, a prime `p = 2³¹ - 1`, and a matrix `B` with
   `B · minor ≡ 1 (mod p)`. Then the minor's determinant is nonzero, so the
   matrix has full rank over every field of characteristic zero
-  (`RankCertificate.le_rank_of_check`).
-- **Computing them.** Macaulay2 computes the certificates. `m2/terracini.m2`
-  extends the Macaulean server with MRDI serialization of integer matrices and a
-  `rankCertificate` JSON-RPC method, and `Generator/` is the Lean client. The
-  certificates are written to `TerraciniLemma/CubicCertificates/` and
+  (`RankCertificate.le_rank_of_check`, in `MacauleanMathlib`).
+- **Computing them.** Macaulean's server computes the certificates with
+  Macaulay2 (its `rankCertificate` method), and `Generator/` chooses the points,
+  calls `Macaulay2.rankCertificate`, and writes the certificates with
+  `RankCertificate.Cert.toLean` to `TerraciniLemma/CubicCertificates/` and
   `TerraciniLemma/AHCertificates/`.
+- **The matrices.** `TerraciniLemma.CertificateMatrices` defines the integer
+  matrices of tangent vectors that the certificates are checked against. It
+  imports only Macaulean's checker (`RankCertificate.Basic`), so the
+  certificate files are not rebuilt when the rest of the project changes.
+  `CubicBaseCases` and `DegreeCertificate` relate the matrices to tangent
+  spaces.
 - **Trust.** Neither Macaulay2 nor its output is trusted: each certificate is
   checked by `decide +kernel`. Building the project does not need Macaulay2.
 - **Memory.** The kernel keeps every intermediate term of a declaration, so each
@@ -192,9 +213,12 @@ lake build
 ```
 
 The toolchain is Lean `v4.35.0` with Mathlib `v4.35.0` (see `lean-toolchain` and
-`lakefile.lean`). A cold build of the project, excluding Mathlib, takes about
-40 minutes, most of it in the kernel checks of the certificates. GitHub Actions
-builds every push and pull request (`.github/workflows/build.yml`).
+`lakefile.lean`). Macaulean comes in through `MacauleanMathlib`; building the
+project builds only Macaulean's certificate checker, not the rest of Macaulean,
+and does not need Macaulay2. Most of a cold build goes to the kernel checks of
+the certificates, which run one at a time: about 15 minutes on an Apple M5 Pro.
+GitHub Actions builds every push and pull request
+(`.github/workflows/build.yml`).
 
 ## Files
 
@@ -203,14 +227,16 @@ builds every push and pull request (`.github/workflows/build.yml`).
 | Files | Contents |
 |---|---|
 | `Core`, `Projective`, `Defect` | Terracini's Lemma; the projective form; expected dimension and `IsDefective` |
-| `PolynomialCalculus`, `RationalNormalCurves`, `Segre`, `EllipticCurve` | worked examples of Terracini's Lemma |
-| `VeroneseGeneral`, `VeroneseDegree`, `VeroneseForms`, `VeroneseLinear` | the Veronese cone in degree 2 and degree `d`; forms and the singular-form bound; linear changes of coordinates |
+| `PolynomialCalculus`, `RationalNormalCurves`, `Segre`, `EllipticCurve`, `ExampleDefects` | worked examples of Terracini's Lemma |
+| `PolyDeriv` | the differential of a polynomial, algebraically; the chain rule for linear changes of variables |
+| `VeroneseDegree`, `VeroneseForms`, `VeroneseLinear` | the Veronese cone and its tangent spaces; forms and the singular-form bound; linear changes of coordinates |
+| `VeroneseCone` | over a normed field, the cone as a `LocalParam`, and the theorem in that form |
 | `Semicontinuity` | `HoldsGenerically`, `ForGeneralPoints`, semicontinuity of rank |
 | `AlexanderHirschowitz`, `AlexanderHirschowitzCubic` | the exceptions are defective; the full theorem for quadrics |
 | `CubicLattice`, `CubicInduction`, `CubicBaseCases`, `CubicInductionMain`, `AlexanderHirschowitzCubicGeneral` | the theorem for cubics |
 | `DifferentialHorace`, `AHStep`, `AHArith`, `AlexanderHirschowitzGeneral` | the theorem in every degree |
-| `RankCertificate`, `DegreeCertificate`, `CubicCertificates/`, `AHCertificates/` | rank certificates and the generated base cases |
-| `Generator/`, `m2/` | the certificate generator (Lean client and Macaulay2 extension) |
+| `CertificateMatrices`, `DegreeCertificate`, `CubicCertificates/`, `AHCertificates/` | the matrices of the base cases, their meaning, and the generated certificates |
+| `Generator/`, `m2/` | the certificate generator (`lake exe certificates`), and the shim that lets Macaulean's client find its Macaulay2 package |
 
 ## References
 

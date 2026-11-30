@@ -195,7 +195,7 @@ theorem elliptic_terracini :
         (combinedDerivative (v := ![![(0 : 𝕜), 1], ![2, 3]])
           ellipticParamPair).toLinearMap) :=
     le_of_eq (by rw [hrange])
-  exact terraciniLemma ![![(0 : 𝕜), 1], ![2, 3]]
+  exact eq_iSup_tangentSpace_of_finrank_le ![![(0 : 𝕜), 1], ![2, 3]]
     ellipticParamPair ⊤ le_top hgeneric
 
 /-- Sanity check: the elliptic curve example specializes to `ℂ` for free. -/

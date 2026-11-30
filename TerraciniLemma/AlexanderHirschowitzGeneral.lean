@@ -5,6 +5,7 @@ public import TerraciniLemma.AlexanderHirschowitz
 public import TerraciniLemma.AlexanderHirschowitzCubicGeneral
 public import TerraciniLemma.AHArith
 public import TerraciniLemma.AHCertificates.ahN5D4
+public import TerraciniLemma.DegreeCertificate
 
 /-!
 # The Alexander–Hirschowitz theorem
@@ -24,7 +25,7 @@ noncomputable section AlexanderHirschowitzGeneral
 
 open CubicCertificates AHArith
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Basic facts -/
 
@@ -44,7 +45,7 @@ theorem AHHolds.exists_seq (h : AHHolds 𝕜 n d k) : ∃ q : ℕ → Fin (n + 1
   obtain ⟨p, hp⟩ := h
   refine ⟨fun i => if hi : i < k then p ⟨i, hi⟩ else 0, ?_⟩
   have : tanSpan (fun i => if hi : i < k then p ⟨i, hi⟩ else 0) k d
-      = ⨆ i, (veroneseDegParam n d (p i)).tangentSpace := by
+      = ⨆ i, (veroneseTangent n d (p i)) := by
     unfold tanSpan
     exact iSup_congr fun i => by beta_reduce; rw [dite_eq_left i.isLt]
   rw [this]
@@ -94,11 +95,11 @@ theorem AHHolds.of_tangent_top {n d : ℕ} (hd : 1 ≤ d) (hN : (n + d).choose d
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · exact AHHolds.zero n d
   refine ⟨fun _ => Pi.single 0 1, le_trans (min_le_left _ _) (hN.trans ?_)⟩
-  have h1 := finrank_tangentSpace_veroneseDegParam (𝕜 := 𝕜) n d hd (v := Pi.single 0 1)
+  have h1 := finrank_veroneseTangent (𝕜 := 𝕜) n d hd (v := Pi.single 0 1)
     (by simp [funext_iff, Pi.single_apply])
   refine (le_of_eq h1.symm).trans ?_
   exact Submodule.finrank_mono (le_iSup (fun i : Fin k =>
-    (veroneseDegParam n d ((fun _ => Pi.single 0 1) i)).tangentSpace) ⟨0, hk⟩)
+    (veroneseTangent n d ((fun _ => Pi.single 0 1) i))) ⟨0, hk⟩)
 
 /-- `ℙ⁰`: the ambient space has dimension `1`. -/
 theorem AHHolds.dim_zero {d : ℕ} (hd : 1 ≤ d) (k : ℕ) : AHHolds 𝕜 0 d k :=
@@ -116,10 +117,10 @@ theorem AHHolds.quadric {n k : ℕ} (hk : ¬ (2 ≤ k ∧ k ≤ n)) : AHHolds �
   obtain ⟨p, hp, hne⟩ := ((alexanderHirschowitz_quadric (𝕜 := 𝕜) (n := n) hk1).and
     ForGeneralPoints.ne_zero).exists_point
   refine ⟨p, ?_⟩
-  have hnd : ¬ IsDefective (fun i => (veroneseDegParam n 2 (p i)).tangentSpace) :=
+  have hnd : ¬ IsDefective (fun i => (veroneseTangent n 2 (p i))) :=
     fun h => hk (hp.mp h)
   unfold IsDefective at hnd
-  rw [expectedDim_veroneseDegParam (by norm_num) p hne] at hnd
+  rw [expectedDim_veroneseTangent (by norm_num) p hne] at hnd
   exact not_lt.mp hnd
 
 /-- **Cubics**: `AH_{n,3}(k)` unless `(n, k) = (4, 7)`. -/
@@ -197,7 +198,7 @@ theorem AHHolds.n5d4 : AHHolds 𝕜 5 4 21 := by
     ?_⟩
   rw [hrows] at hc
   have hS := ((finCongr hlen).symm.iSup_comp (g := fun k : Fin AHCertificates.ahN5D4Data.length =>
-    (veroneseDegParam 5 4 (fun x => ((AHCertificates.ahN5D4Data[k].getD x 0 : ℤ) : 𝕜))).tangentSpace))
+    (veroneseTangent 5 4 (fun x => ((AHCertificates.ahN5D4Data[k].getD x 0 : ℤ) : 𝕜)))))
   rw [← hS] at hc
   exact le_trans (by decide) hc
 
@@ -292,7 +293,7 @@ and only if `(n, d, r)` is one of the exceptions: `d = 2` and `2 ≤ r ≤ n`, o
 `(n, d, r) ∈ {(2,4,5), (3,4,9), (4,4,14), (4,3,7)}`. -/
 theorem alexanderHirschowitz (n d r : ℕ) (hd : 1 ≤ d) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
-      IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace) ↔
+      IsDefective (fun k => (veroneseTangent n d (p k))) ↔
         IsAHException n d r) := by
   by_cases h : IsAHException n d r
   · exact (alexanderHirschowitz_exceptions_isDefective_general h).mono fun _ hp =>
@@ -300,7 +301,7 @@ theorem alexanderHirschowitz (n d r : ℕ) (hd : 1 ≤ d) :
   obtain ⟨p₀, hp₀⟩ := ahHolds_of_not_exception (𝕜 := 𝕜) n d r hd h
   refine (forGeneralPoints_le_finrank_iSup p₀ hp₀).mono fun p hp => iff_of_false ?_ h
   unfold IsDefective
-  exact not_lt.mpr ((expectedDim_veroneseDegParam_le p).trans hp)
+  exact not_lt.mpr ((expectedDim_veroneseTangent_le p).trans hp)
 
 end Induction
 

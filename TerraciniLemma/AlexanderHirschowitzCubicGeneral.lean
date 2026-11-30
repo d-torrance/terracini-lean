@@ -46,7 +46,7 @@ noncomputable section AlexanderHirschowitzCubicGeneral
 
 open CubicCertificates
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Spans of the first `r` points of a sequence -/
 
@@ -57,7 +57,7 @@ variable {n : ℕ} (q : ℕ → Fin (n + 1) → 𝕜)
 /-- The span of the tangent spaces to `v_d` (by default `v₃`) at the first `r` points of a
 sequence. -/
 def tanSpan (r : ℕ) (d : ℕ := 3) : Submodule 𝕜 (Sym (Fin (n + 1)) d → 𝕜) :=
-  ⨆ k : Fin r, (veroneseDegParam n d (q k)).tangentSpace
+  ⨆ k : Fin r, (veroneseTangent n d (q k))
 
 variable {d : ℕ}
 
@@ -67,7 +67,7 @@ theorem tanSpan_mono {r r' : ℕ} (h : r ≤ r') : tanSpan q r d ≤ tanSpan q r
 
 omit [CharZero 𝕜] in
 theorem tanSpan_succ (r : ℕ) :
-    tanSpan q (r + 1) d = tanSpan q r d ⊔ (veroneseDegParam n d (q r)).tangentSpace := by
+    tanSpan q (r + 1) d = tanSpan q r d ⊔ (veroneseTangent n d (q r)) := by
   refine le_antisymm (iSup_le fun k => ?_)
     (sup_le (tanSpan_mono q (Nat.le_succ r)) (le_iSup_of_le (Fin.last r) le_rfl))
   induction k using Fin.lastCases with
@@ -81,12 +81,12 @@ theorem finrank_tanSpan_le {r r' : ℕ} (h : r ≤ r') :
   induction r', h using Nat.le_induction with
   | base => simp
   | succ r' h ih =>
-    have hT : Module.finrank 𝕜 (veroneseDegParam n d (q r')).tangentSpace ≤ n + 1 :=
-      (LinearMap.finrank_range_le (veroneseDegDeriv (𝕜 := 𝕜) n d (q r')).toLinearMap).trans
+    have hT : Module.finrank 𝕜 (veroneseTangent n d (q r')) ≤ n + 1 :=
+      (LinearMap.finrank_range_le (veroneseDegDeriv (𝕜 := 𝕜) n d (q r'))).trans
         (by simp)
     rw [tanSpan_succ, Nat.succ_sub h, Nat.succ_mul]
     have := Submodule.finrank_add_le_finrank_add_finrank (tanSpan q r' d)
-      (veroneseDegParam n d (q r')).tangentSpace
+      (veroneseTangent n d (q r'))
     omega
 
 omit [CharZero 𝕜] in
@@ -221,7 +221,7 @@ def listedSeq (n : ℕ) (data : LocatedPoints) : ℕ → Fin (n + 1) → 𝕜 :=
 omit [CharZero 𝕜] in
 theorem listedSpan_eq_tanSpan (n : ℕ) (data : LocatedPoints) :
     listedSpan (𝕜 := 𝕜) n data = tanSpan (listedSeq n data) (allPoints data).length := by
-  refine iSup_congr fun k => congrArg (fun p => (veroneseDegParam n 3 p).tangentSpace) ?_
+  refine iSup_congr fun k => congrArg (fun p => (veroneseTangent n 3 p)) ?_
   funext x
   simp [listedSeq, List.getD_eq_getElem?_getD, Fin.getElem_fin]
 
@@ -295,7 +295,7 @@ theorem exists_seq_nondefective (n r : ℕ) (h : ¬ (n = 4 ∧ r = 7)) :
 is defective if and only if `(n, r) = (4, 7)`. -/
 theorem alexanderHirschowitz_cubic (n r : ℕ) :
     ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
-      IsDefective (fun k => (veroneseDegParam n 3 (p k)).tangentSpace) ↔ n = 4 ∧ r = 7) := by
+      IsDefective (fun k => (veroneseTangent n 3 (p k))) ↔ n = 4 ∧ r = 7) := by
   by_cases h : n = 4 ∧ r = 7
   · obtain ⟨rfl, rfl⟩ := h
     exact ah437_isDefective_general.mono fun _ hp => iff_of_true hp ⟨rfl, rfl⟩
@@ -303,6 +303,6 @@ theorem alexanderHirschowitz_cubic (n r : ℕ) :
   refine (forGeneralPoints_le_finrank_iSup (fun k : Fin r => q k) hq).mono fun p hp =>
     iff_of_false ?_ h
   unfold IsDefective
-  exact not_lt.mpr ((expectedDim_veroneseDegParam_le p).trans hp)
+  exact not_lt.mpr ((expectedDim_veroneseTangent_le p).trans hp)
 
 end AlexanderHirschowitzCubicGeneral

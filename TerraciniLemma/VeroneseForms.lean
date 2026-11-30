@@ -19,9 +19,11 @@ theorem*, J. Pure Appl. Algebra **212** (2008)):
 > of `ℙ^N` contains all the tangent spaces `T_{v_d(pₖ)} v_d(ℙⁿ)`, so their span has dimension
 > at most `N`, one less than the ambient cone.*
 
-In the cone model this reads: if `F = χ ∘ v_d ≠ 0` has zero derivative at each `pₖ`, then the
-chain rule gives `χ ∘ dv_d(pₖ) = 0`, i.e. every tangent space lies in `ker χ`
-(`finrank_iSup_tangentSpace_le_of_singular`).
+In the cone model this reads: if `χ ∘ v_d` is the polynomial `P ≠ 0`, and every partial
+derivative of `P` vanishes at each `pₖ`, then `χ ∘ dv_d(pₖ) = dP(pₖ) = 0`
+(`dual_veroneseDegDeriv`), i.e. every tangent space lies in `ker χ`
+(`finrank_iSup_veroneseTangent_le_of_singular`). Singularity is the formal vanishing of the
+partial derivatives (`pderiv`), so this works over any field of characteristic zero.
 
 The file also provides:
 
@@ -38,7 +40,7 @@ noncomputable section VeroneseForms
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Forms as pullbacks of functionals -/
 
@@ -174,40 +176,49 @@ theorem exists_apply_veroneseDeg_ne_zero {n d : ℕ} {χ : Module.Dual 𝕜 (Sym
 /-! ### §C — The singular-form bound -/
 
 omit [CharZero 𝕜] in
-/-- A functional on the ambient space as a continuous linear map: a finite combination of
-coordinate projections. -/
-def dualCLM {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)) :
-    (Sym (Fin (n + 1)) d → 𝕜) →L[𝕜] 𝕜 :=
-  ∑ s, χ (Pi.single s 1) • ContinuousLinearMap.proj s
+/-- The polynomial of the form `χ ∘ v_d`: `∑ₛ χ(eₛ) Xˢ`. -/
+def formPoly {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)) :
+    MvPolynomial (Fin (n + 1)) 𝕜 :=
+  ∑ s, C (χ (Pi.single s 1)) * veroneseDegPoly n d s
 
 omit [CharZero 𝕜] in
-@[simp]
-theorem dualCLM_apply {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜))
-    (f : Sym (Fin (n + 1)) d → 𝕜) : dualCLM χ f = χ f := by
-  rw [dual_apply_eq_sum]
-  simp [dualCLM, mul_comm]
+theorem eval_formPoly {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜))
+    (x : Fin (n + 1) → 𝕜) : eval x (formPoly χ) = χ (veroneseDeg n d x) := by
+  rw [dual_apply_eq_sum, formPoly, map_sum]
+  refine Finset.sum_congr rfl fun s _ => ?_
+  rw [map_mul, eval_C, veroneseDeg, mul_comm]
 
 omit [CharZero 𝕜] in
-/-- The derivative of the form `χ ∘ v_d`, by the chain rule. -/
-theorem hasFDerivAt_veroneseFormOf (n d : ℕ) (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜))
-    (p : Fin (n + 1) → 𝕜) :
-    HasFDerivAt (veroneseFormOf n d χ) ((dualCLM χ).comp (veroneseDegDeriv n d p)) p := by
-  have h := (dualCLM χ).hasFDerivAt.comp p (hasFDerivAt_veroneseDeg n d p)
-  rwa [show ⇑(dualCLM χ) ∘ veroneseDeg n d = veroneseFormOf n d χ from
-    funext fun x => dualCLM_apply χ (veroneseDeg n d x)] at h
+/-- **The chain rule for forms.** A functional `χ` applied to a tangent vector of the cone is the
+differential of the form `χ ∘ v_d`. -/
+theorem dual_veroneseDegDeriv {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜))
+    (p w : Fin (n + 1) → 𝕜) :
+    χ (veroneseDegDeriv n d p w) = polyDeriv (formPoly χ) p w := by
+  rw [dual_apply_eq_sum, polyDeriv_apply]
+  simp only [veroneseDegDeriv, LinearMap.pi_apply, polyDeriv_apply, formPoly, map_sum,
+    Derivation.leibniz, pderiv_C, smul_eq_mul, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => by
+    simp only [mul_zero, add_zero, map_mul, eval_C]
+    ring
+
+/-- A form is determined by its values: if `χ ∘ v_d` is evaluation of `P`, then `P` is the
+polynomial of `χ`. -/
+theorem formPoly_eq {n d : ℕ} {χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)}
+    {P : MvPolynomial (Fin (n + 1)) 𝕜} (hP : ∀ x, χ (veroneseDeg n d x) = eval x P) :
+    formPoly χ = P := by
+  have := CharZero.infinite 𝕜
+  exact MvPolynomial.funext fun x => by rw [eval_formPoly, hP]
 
 omit [CharZero 𝕜] in
-/-- If the form `χ ∘ v_d` has zero derivative at `p`, then `χ` kills the tangent space to the
-cone at `v_d(p)`. -/
-theorem tangentSpace_le_ker_of_hasFDerivAt_zero {n d : ℕ}
+/-- If every partial derivative of the polynomial of `χ` vanishes at `p`, then `χ` kills the
+tangent space to the cone at `v_d(p)`. -/
+theorem veroneseTangent_le_ker_of_singular {n d : ℕ}
     (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)) {p : Fin (n + 1) → 𝕜}
-    (hsing : HasFDerivAt (veroneseFormOf n d χ) (0 : (Fin (n + 1) → 𝕜) →L[𝕜] 𝕜) p) :
-    (veroneseDegParam n d p).tangentSpace ≤ LinearMap.ker χ := by
-  have hchain := hasFDerivAt_veroneseFormOf n d χ p
-  have hzero := hchain.unique hsing
+    (hsing : ∀ j, eval p (pderiv j (formPoly χ)) = 0) :
+    veroneseTangent n d p ≤ LinearMap.ker χ := by
   rintro _ ⟨w, rfl⟩
-  have := congrArg (fun L : (Fin (n + 1) → 𝕜) →L[𝕜] 𝕜 => L w) hzero
-  rwa [ContinuousLinearMap.comp_apply, dualCLM_apply, zero_apply] at this
+  rw [LinearMap.mem_ker, dual_veroneseDegDeriv, polyDeriv_eq_zero hsing, LinearMap.zero_apply]
 
 omit [CharZero 𝕜] in
 /-- A nonzero functional on the ambient space has kernel of dimension `binom(n+d,d) - 1`. -/
@@ -218,21 +229,22 @@ theorem finrank_ker_dual_veroneseDeg {n d : ℕ} {χ : Module.Dual 𝕜 (Sym (Fi
     finrank_ambient_veroneseDeg] at h
   omega
 
-omit [CharZero 𝕜] in
-/-- **The singular-form bound** (Brambilla–Ottaviani). If a nonzero degree-`d` form `F` is
-singular (has zero derivative) at every point `p k`, the tangent spaces to the cone over
-`v_d(ℙⁿ)` at the `v_d(p k)` span a subspace of dimension at most `binom(n+d,d) - 1`: they all
-lie in the hyperplane dual to `F`. -/
-theorem finrank_iSup_tangentSpace_le_of_singular {n d r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
-    {F : (Fin (n + 1) → 𝕜) → 𝕜} (hF : F ∈ veroneseForms n d) (hF0 : F ≠ 0)
-    (hsing : ∀ k, HasFDerivAt F (0 : (Fin (n + 1) → 𝕜) →L[𝕜] 𝕜) (p k)) :
-    Module.finrank 𝕜 (⨆ k, (veroneseDegParam n d (p k)).tangentSpace : Submodule 𝕜 _)
-      ≤ (n + d).choose d - 1 := by
-  obtain ⟨χ, rfl⟩ := hF
-  have hχ : χ ≠ 0 := by rintro rfl; exact hF0 (map_zero _)
+/-- **The singular-form bound** (Brambilla–Ottaviani). Let `P ≠ 0` be a form of degree `d`
+(`χ ∘ v_d` is evaluation of `P` for a functional `χ`) all of whose partial derivatives vanish at
+every point `p k`. Then the tangent spaces to the cone over `v_d(ℙⁿ)` at the `v_d(p k)` span a
+subspace of dimension at most `binom(n+d,d) - 1`: they all lie in the hyperplane `ker χ`. -/
+theorem finrank_iSup_veroneseTangent_le_of_singular {n d r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜)
+    {χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)} {P : MvPolynomial (Fin (n + 1)) 𝕜}
+    (hP : ∀ x, χ (veroneseDeg n d x) = eval x P) (hP0 : P ≠ 0)
+    (hsing : ∀ k j, eval (p k) (pderiv j P) = 0) :
+    Module.finrank 𝕜 (⨆ k, veroneseTangent n d (p k) : Submodule 𝕜 _) ≤ (n + d).choose d - 1 := by
+  have hχP := formPoly_eq hP
+  have hχ : χ ≠ 0 := by
+    rintro rfl
+    exact hP0 (by rw [← hχP, formPoly]; simp)
   rw [← finrank_ker_dual_veroneseDeg hχ]
   exact Submodule.finrank_mono
-    (iSup_le fun k => tangentSpace_le_ker_of_hasFDerivAt_zero χ (hsing k))
+    (iSup_le fun k => veroneseTangent_le_ker_of_singular χ (by rw [hχP]; exact hsing k))
 
 /-- **Defectivity from a dimension drop.** If the points are nonzero (so each tangent space has
 the full dimension `n+1`) and the configuration is superabundant (`binom(n+d,d) ≤ r(n+1)`, so the
@@ -240,22 +252,22 @@ expected dimension is the whole ambient cone), then any bound `≤ binom(n+d,d) 
 the tangent spaces makes them defective. -/
 theorem isDefective_of_finrank_le {n d r : ℕ} (hd : 1 ≤ d) (p : Fin r → Fin (n + 1) → 𝕜)
     (hp : ∀ k, p k ≠ 0) (hN : (n + d).choose d ≤ r * (n + 1))
-    (hle : Module.finrank 𝕜 (⨆ k, (veroneseDegParam n d (p k)).tangentSpace : Submodule 𝕜 _)
-      ≤ (n + d).choose d - 1) :
-    IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace) := by
+    (hle : Module.finrank 𝕜 (⨆ k, veroneseTangent n d (p k) : Submodule 𝕜 _) ≤ (n + d).choose d - 1) :
+    IsDefective (fun k => veroneseTangent n d (p k)) := by
   have hpos : 0 < (n + d).choose d := Nat.choose_pos (by omega)
   unfold IsDefective
-  rw [expectedDim_veroneseDegParam hd p hp]
+  rw [expectedDim_veroneseTangent hd p hp]
   beta_reduce
   omega
 
-/-- **Defectivity from a singular form**: combine `finrank_iSup_tangentSpace_le_of_singular`
+/-- **Defectivity from a singular form**: combine `finrank_iSup_veroneseTangent_le_of_singular`
 with `isDefective_of_finrank_le`. -/
 theorem isDefective_of_singular {n d r : ℕ} (hd : 1 ≤ d) (p : Fin r → Fin (n + 1) → 𝕜)
     (hp : ∀ k, p k ≠ 0) (hN : (n + d).choose d ≤ r * (n + 1))
-    {F : (Fin (n + 1) → 𝕜) → 𝕜} (hF : F ∈ veroneseForms n d) (hF0 : F ≠ 0)
-    (hsing : ∀ k, HasFDerivAt F (0 : (Fin (n + 1) → 𝕜) →L[𝕜] 𝕜) (p k)) :
-    IsDefective (fun k => (veroneseDegParam n d (p k)).tangentSpace) :=
-  isDefective_of_finrank_le hd p hp hN (finrank_iSup_tangentSpace_le_of_singular p hF hF0 hsing)
+    {χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)} {P : MvPolynomial (Fin (n + 1)) 𝕜}
+    (hP : ∀ x, χ (veroneseDeg n d x) = eval x P) (hP0 : P ≠ 0)
+    (hsing : ∀ k j, eval (p k) (pderiv j P) = 0) :
+    IsDefective (fun k => veroneseTangent n d (p k)) :=
+  isDefective_of_finrank_le hd p hp hN (finrank_iSup_veroneseTangent_le_of_singular p hP hP0 hsing)
 
 end VeroneseForms

@@ -3,11 +3,12 @@ open Lake DSL
 
 package «terraciniLean»
 
+require MacauleanMathlib from git
+  "https://github.com/d-torrance/Macaulean" @ "1b205b6017eae89102133636eac9723f537ce7ab" /
+    "MacauleanMathlib"
+
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4" @ "v4.35.0"
-
-require Macaulean from git
-  "https://github.com/Macaulean/Macaulean" @ "6cdeddef93be60b5d26e1f39562476fba4620822"
 
 @[default_target]
 lean_lib «TerraciniLemma»

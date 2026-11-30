@@ -37,7 +37,7 @@ noncomputable section CubicInduction
 
 open MvPolynomial
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Configurations -/
 
@@ -76,10 +76,10 @@ def latticeSet (t i : ℕ) : Set (Sym (Fin (t + 4 + 1)) 3) := {m | ∃ b < i, Av
 def configSpace (s : ℕ → ℕ) (t K i : ℕ) (x : Param s t K → 𝕜) :
     Submodule 𝕜 (Sym (Fin (t + 4 + 1)) 3 → 𝕜) :=
   monoSpan (t + 4) 3 (latticeSet t i) ⊔
-    ⨆ σ, (veroneseDegParam (t + 4) 3 (configPoint x σ)).tangentSpace
+    ⨆ σ, (veroneseTangent (t + 4) 3 (configPoint x σ))
 
 /-- `Good s t K i m`: for general points, `A_{i,K}(t)` has dimension `≥ m`. -/
-def Good (𝕜 : Type*) [NontriviallyNormedField 𝕜] (s : ℕ → ℕ) (t K i m : ℕ) : Prop :=
+def Good (𝕜 : Type*) [Field 𝕜] (s : ℕ → ℕ) (t K i m : ℕ) : Prop :=
   HoldsGenerically (Param s t K) fun x : Param s t K → 𝕜 =>
     m ≤ Module.finrank 𝕜 (configSpace s t K i x)
 
@@ -101,9 +101,9 @@ theorem Good.of_point {i m : ℕ} (x₀ : Param s t K → 𝕜)
   let P : Slot s t K → Fin (t + 4 + 1) → MvPolynomial (Param s t K) 𝕜 := fun σ j =>
     if ∃ b ∈ (σ.1 : Finset ℕ), InBlock b j then 0 else X (σ, j)
   have hcs : ∀ x, configSpace s t K i x = monoSpan (t + 4) 3 (latticeSet t i) ⊔
-      ⨆ σ, (veroneseDegParam (t + 4) 3 (polyPoint (P σ) x)).tangentSpace := fun x =>
+      ⨆ σ, (veroneseTangent (t + 4) 3 (polyPoint (P σ) x)) := fun x =>
     congrArg (monoSpan (t + 4) 3 (latticeSet t i) ⊔ ·) (iSup_congr fun σ =>
-      congrArg (fun v => (veroneseDegParam (𝕜 := 𝕜) (t + 4) 3 v).tangentSpace)
+      congrArg (fun v => (veroneseTangent (𝕜 := 𝕜) (t + 4) 3 v))
         (configPoint_eq_polyPoint x σ))
   rw [hcs] at h
   exact (holdsGenerically_le_finrank _ P x₀ h).mono fun x hx => (hcs x).symm ▸ hx
@@ -201,7 +201,7 @@ theorem Good.of_succ {i m : ℕ} (hs : ∀ u, s (u + 3) = s u + u + 8) (ht : 3 *
   refine sup_le_sup_left (iSup_le fun σ' => ?_) _
   obtain ⟨σ, rfl⟩ := hsurj σ'
   refine le_iSup_of_le σ (le_of_eq ?_)
-  exact congrArg (fun v => (veroneseDegParam (𝕜 := 𝕜) (t + 4) 3 v).tangentSpace) (hy σ).symm
+  exact congrArg (fun v => (veroneseTangent (𝕜 := 𝕜) (t + 4) 3 v)) (hy σ).symm
 
 /-! ### §C — The trace step -/
 
@@ -261,19 +261,18 @@ theorem monoSpan_latticeSet_succ_le (t i : ℕ) :
 omit [CharZero 𝕜] in
 /-- The trace of `P̂₀ + ⋯ + P̂_{i-1}` on `U_i` is `P̂₀ + ⋯ + P̂_{i-1}` one level down. -/
 theorem map_monoSpan_latticeSet_le (t i : ℕ) :
-    (monoSpan (t + 4) 3 (latticeSet t i)).map (pushSkip (𝕜 := 𝕜) i).toLinearMap
+    (monoSpan (t + 4) 3 (latticeSet t i)).map (pushSkip (𝕜 := 𝕜) i)
       ≤ monoSpan (t + 4 + 3) 3 (latticeSet (t + 3) i) := by
   rintro _ ⟨f, hf, rfl⟩ m hm
   by_cases hr : m ∈ Set.range (Sym.map (skip i))
   · obtain ⟨m', rfl⟩ := hr
-    simp only [ContinuousLinearMap.coe_coe, pushSkip_map]
+    simp only [pushSkip_map]
     refine hf m' fun ⟨b, hb, hm'⟩ => hm ⟨b, hb, fun a ha => ?_⟩
     obtain ⟨a', ha', rfl⟩ := Sym.mem_map.mp ha
     have := (inBlock_skip_iff i b a').not.mpr (hm' a' ha')
     rwa [relabel, ite_eq_left hb] at this
   · exact pushSkip_of_not_mem i f hr
 
-omit [CharZero 𝕜] in
 /-- **The trace step** (Torrance–Vannieuwenhoven, Lemma 4.4). The points of the configuration
 `A_{i,K+1}(t+3)` lying on `U_i` form, via the embedding skipping block `i`, the configuration
 `A_{i,K}(t)`, whose span lies in `A_{i,K+1}(t+3) ⊓ P̂_i`; and `A_{i,K+1}(t+3) ⊔ P̂_i`
@@ -323,18 +322,18 @@ theorem Good.trace {i m₁ m₂ : ℕ} (hi : i ≤ K) (hit : 3 * i ≤ t + 4 + 1
     intro a ha
     simp only [configPoint, zeroBlocks]
     exact ite_eq_left ⟨i, Finset.mem_insert_self _ _, ha⟩
-  have htrace : (configSpace s t K i (x ∘ φ)).map (pushSkip (𝕜 := 𝕜) i).toLinearMap
+  have htrace : (configSpace s t K i (x ∘ φ)).map (pushSkip (𝕜 := 𝕜) i)
       ≤ configSpace s (t + 3) (K + 1) i x ⊓ latticeSpace (t + 3 + 4) 3 i := by
     have hP : ∀ V : Submodule 𝕜 (Sym (Fin (t + 4 + 1)) 3 → 𝕜),
-        V.map (pushSkip (𝕜 := 𝕜) i).toLinearMap ≤ latticeSpace (t + 3 + 4) 3 i := fun V => by
+        V.map (pushSkip (𝕜 := 𝕜) i) ≤ latticeSpace (t + 3 + 4) 3 i := fun V => by
       show _ ≤ latticeSpace (t + 4 + 3) 3 i
       rw [← range_pushSkip (by omega)]
       exact LinearMap.map_le_range
     refine le_inf ?_ (hP _)
     rw [configSpace, Submodule.map_sup, Submodule.map_iSup]
     refine sup_le_sup (map_monoSpan_latticeSet_le t i) (iSup_le fun σ => ?_)
-    refine (map_tangentSpace_pushSkip_le i _).trans (le_iSup_of_le (bigSlot σ) ?_)
-    exact le_of_eq (congrArg (fun v => (veroneseDegParam (𝕜 := 𝕜) (t + 3 + 4) 3 v).tangentSpace)
+    refine (map_veroneseTangent_pushSkip_le i _).trans (le_iSup_of_le (bigSlot σ) ?_)
+    exact le_of_eq (congrArg (fun v => (veroneseTangent (𝕜 := 𝕜) (t + 3 + 4) 3 v))
       (hpoint σ))
   have hsup : configSpace s (t + 3) (K + 1) (i + 1) x
       ≤ configSpace s (t + 3) (K + 1) i x ⊔ latticeSpace (t + 3 + 4) 3 i := by
@@ -346,7 +345,7 @@ theorem Good.trace {i m₁ m₂ : ℕ} (hi : i ≤ K) (hit : 3 * i ≤ t + 4 + 1
     rw [← range_pushSkip (by omega), LinearMap.finrank_range_of_inj (pushSkip_injective i),
       finrank_ambient_veroneseDeg]
   have hfmap : Module.finrank 𝕜 ((configSpace s t K i (x ∘ φ)).map
-      (pushSkip (𝕜 := 𝕜) i).toLinearMap) = Module.finrank 𝕜 (configSpace s t K i (x ∘ φ)) :=
+      (pushSkip (𝕜 := 𝕜) i)) = Module.finrank 𝕜 (configSpace s t K i (x ∘ φ)) :=
     (Submodule.equivMapOfInjective _ (pushSkip_injective i) _).finrank_eq.symm
   have hgrass := Submodule.finrank_sup_add_finrank_inf_eq (configSpace s (t + 3) (K + 1) i x)
     (latticeSpace (t + 3 + 4) 3 i)
@@ -354,7 +353,7 @@ theorem Good.trace {i m₁ m₂ : ℕ} (hi : i ≤ K) (hit : 3 * i ≤ t + 4 + 1
       ≤ Module.finrank 𝕜 (configSpace s (t + 3) (K + 1) i x ⊔ latticeSpace (t + 3 + 4) 3 i :
         Submodule 𝕜 _) := Submodule.finrank_mono hsup
   have h4 : Module.finrank 𝕜 ((configSpace s t K i (x ∘ φ)).map
-      (pushSkip (𝕜 := 𝕜) i).toLinearMap)
+      (pushSkip (𝕜 := 𝕜) i))
       ≤ Module.finrank 𝕜 (configSpace s (t + 3) (K + 1) i x ⊓ latticeSpace (t + 3 + 4) 3 i :
         Submodule 𝕜 _) := Submodule.finrank_mono htrace
   omega

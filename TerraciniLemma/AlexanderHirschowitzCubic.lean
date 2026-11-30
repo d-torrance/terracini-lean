@@ -4,6 +4,7 @@ public import TerraciniLemma.VeroneseForms
 public import Mathlib.LinearAlgebra.Lagrange
 public import Mathlib.LinearAlgebra.Matrix.Adjugate
 public import Mathlib.LinearAlgebra.Vandermonde
+public import Mathlib.Tactic.LinearCombination
 
 /-!
 # The `(4,3,7)` Alexander–Hirschowitz case at general points
@@ -13,7 +14,9 @@ span only `34` of the `35` ambient dimensions. We follow Brambilla–Ottaviani, 
 Alexander–Hirschowitz theorem*, J. Pure Appl. Algebra **212** (2008), §2: seven general points
 of `ℙ⁴` lie on a rational normal quartic `C`, and the secant variety `σ₂(C)` is a cubic
 hypersurface singular along `C`, hence singular at the seven points. The singular-form bound
-(`isDefective_of_singular`) then gives the defect.
+(`isDefective_of_singular`) then gives the defect. Singularity is the vanishing of the formal
+partial derivatives, computed by the chain rule for a linear change of variables
+(`eval_pderiv_bind₁_linear`).
 
 Concretely, in coordinates `y` in which `C` is the moment curve `t ↦ (1, t, t², t³, t⁴)`,
 `σ₂(C)` is the Hankel determinant
@@ -41,7 +44,7 @@ noncomputable section AlexanderHirschowitzCubic
 open Finset
 open scoped Matrix
 
-variable {𝕜 : Type*} [NontriviallyNormedField 𝕜] [CharZero 𝕜]
+variable {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
 
 /-! ### §A — Lagrange weights -/
 
@@ -99,39 +102,41 @@ theorem hankelCubic_eq_eval (y : Fin 5 → 𝕜) : hankelCubic y = MvPolynomial.
   simp [hankelCubic, hankelPoly]
 
 omit [CharZero 𝕜] in
-theorem hasFDerivAt_hankelCubic (y : Fin 5 → 𝕜) :
-    HasFDerivAt hankelCubic (mvPolynomialDeriv hankelPoly y) y := by
-  rw [show (hankelCubic : (Fin 5 → 𝕜) → 𝕜) = fun y => MvPolynomial.eval y hankelPoly from
-    funext hankelCubic_eq_eval]
-  exact hasFDerivAt_eval_mvPolynomial hankelPoly y
-
-omit [CharZero 𝕜] in
-/-- The gradient of the Hankel cubic: its partial derivatives are (twice) the `2 × 2` minors
-of the Hankel matrix. -/
-theorem mvPolynomialDeriv_hankelPoly_apply (y w : Fin 5 → 𝕜) :
-    mvPolynomialDeriv hankelPoly y w
+/-- The differential of the Hankel cubic: its partial derivatives are (twice) the `2 × 2`
+minors of the Hankel matrix. -/
+theorem polyDeriv_hankelPoly_apply (y w : Fin 5 → 𝕜) :
+    polyDeriv hankelPoly y w
       = (y 2 * y 4 - y 3 ^ 2) * w 0 + (2 * y 2 * y 3 - 2 * y 1 * y 4) * w 1
         + (y 0 * y 4 + 2 * y 1 * y 3 - 3 * y 2 ^ 2) * w 2 + (2 * y 1 * y 2 - 2 * y 0 * y 3) * w 3
         + (y 0 * y 2 - y 1 ^ 2) * w 4 := by
-  simp [mvPolynomialDeriv, hankelPoly, Fin.sum_univ_five, coordProj_apply, Pi.single_apply]
+  simp [polyDeriv_apply, hankelPoly, Fin.sum_univ_five, Pi.single_apply]
   ring
+
+omit [CharZero 𝕜] in
+/-- A polynomial with zero differential at `y` has all partial derivatives zero at `y`. -/
+theorem eval_pderiv_eq_zero_of_polyDeriv {P : MvPolynomial (Fin 5) 𝕜} {y : Fin 5 → 𝕜}
+    (h : ∀ w, polyDeriv P y w = 0) (i : Fin 5) : MvPolynomial.eval y (MvPolynomial.pderiv i P) = 0 := by
+  classical
+  have := h (Pi.single i 1)
+  rwa [polyDeriv_apply, Finset.sum_eq_single i (fun j _ hj => by simp [hj]) (by simp),
+    Pi.single_eq_same, mul_one] at this
 
 omit [CharZero 𝕜] in
 /-- The Hankel cubic is singular along the cone over the moment curve. -/
-theorem mvPolynomialDeriv_hankelPoly_momentVec (c t : 𝕜) :
-    mvPolynomialDeriv hankelPoly (c • momentVec t) = 0 := by
-  refine ContinuousLinearMap.ext fun w => ?_
-  rw [mvPolynomialDeriv_hankelPoly_apply]
-  simp [momentVec]
-  ring
+theorem eval_pderiv_hankelPoly_momentVec (c t : 𝕜) (i : Fin 5) :
+    MvPolynomial.eval (c • momentVec t) (MvPolynomial.pderiv i hankelPoly) = 0 :=
+  eval_pderiv_eq_zero_of_polyDeriv (fun w => by
+    rw [polyDeriv_hankelPoly_apply]
+    simp [momentVec]
+    ring) i
 
 omit [CharZero 𝕜] in
 /-- The Hankel cubic is singular at the point at infinity `(0,0,0,0,1)` of the moment curve. -/
-theorem mvPolynomialDeriv_hankelPoly_single (c : 𝕜) :
-    mvPolynomialDeriv hankelPoly (c • Pi.single 4 1 : Fin 5 → 𝕜) = 0 := by
-  refine ContinuousLinearMap.ext fun w => ?_
-  rw [mvPolynomialDeriv_hankelPoly_apply]
-  simp
+theorem eval_pderiv_hankelPoly_single (c : 𝕜) (i : Fin 5) :
+    MvPolynomial.eval (c • Pi.single 4 1 : Fin 5 → 𝕜) (MvPolynomial.pderiv i hankelPoly) = 0 :=
+  eval_pderiv_eq_zero_of_polyDeriv (fun w => by
+    rw [polyDeriv_hankelPoly_apply]
+    simp) i
 
 /-! ### §C — Sending seven points to the moment curve -/
 
@@ -256,47 +261,38 @@ end Normalization
 /-! ### §D — The secant cubic through seven general points -/
 
 omit [CharZero 𝕜] in
-/-- A `5 × 5` matrix as a continuous linear map. -/
-def matrixCLM (A : Matrix (Fin 5) (Fin 5) 𝕜) : (Fin 5 → 𝕜) →L[𝕜] (Fin 5 → 𝕜) :=
-  ContinuousLinearMap.pi fun a => ∑ j, A a j • ContinuousLinearMap.proj j
-
-omit [CharZero 𝕜] in
-theorem matrixCLM_apply (A : Matrix (Fin 5) (Fin 5) 𝕜) (x : Fin 5 → 𝕜) :
-    matrixCLM A x = A *ᵥ x := by
-  funext a
-  simp [matrixCLM, Matrix.mulVec, dotProduct]
-
-omit [CharZero 𝕜] in
 /-- The secant cubic `σ₂(C)` of the rational normal quartic `C` through the seven points:
 the Hankel cubic in the coordinates `ahL p`. -/
 def ahCubic (p : Fin 7 → Fin 5 → 𝕜) : (Fin 5 → 𝕜) → 𝕜 := fun x => hankelCubic (ahL p *ᵥ x)
 
 omit [CharZero 𝕜] in
-theorem hasFDerivAt_ahCubic (p : Fin 7 → Fin 5 → 𝕜) (x : Fin 5 → 𝕜) :
-    HasFDerivAt (ahCubic p)
-      ((mvPolynomialDeriv hankelPoly (ahL p *ᵥ x)).comp (matrixCLM (ahL p))) x := by
-  have h := (hasFDerivAt_hankelCubic (matrixCLM (ahL p) x)).comp x (matrixCLM (ahL p)).hasFDerivAt
-  rwa [show hankelCubic ∘ ⇑(matrixCLM (ahL p)) = ahCubic p from
-    funext fun y => by simp [ahCubic, matrixCLM_apply], matrixCLM_apply] at h
+/-- `ahCubic` as a polynomial. -/
+def ahPoly (p : Fin 7 → Fin 5 → 𝕜) : MvPolynomial (Fin 5) 𝕜 :=
+  MvPolynomial.bind₁ (fun i => ∑ k, MvPolynomial.C (ahL p i k) * MvPolynomial.X k) hankelPoly
+
+omit [CharZero 𝕜] in
+theorem eval_ahPoly (p : Fin 7 → Fin 5 → 𝕜) (x : Fin 5 → 𝕜) :
+    MvPolynomial.eval x (ahPoly p) = ahCubic p x := by
+  exact (eval_bind₁_linear (ahL p) hankelPoly x).trans (hankelCubic_eq_eval _).symm
 
 variable {p : Fin 7 → Fin 5 → 𝕜}
 
 omit [CharZero 𝕜] in
 /-- **The secant cubic is singular at all seven points**: `ahL p` sends each of them to the cone
 over the moment curve (or its point at infinity), where the Hankel cubic is singular. -/
-theorem ahCubic_singular (hp : AHGeneric p) (k : Fin 7) :
-    HasFDerivAt (ahCubic p) (0 : (Fin 5 → 𝕜) →L[𝕜] 𝕜) (p k) := by
-  have h := hasFDerivAt_ahCubic p (p k)
-  have hz : mvPolynomialDeriv hankelPoly (ahL p *ᵥ p k) = 0 := by
-    obtain ⟨k, hk⟩ := k
-    rcases (by omega : k < 5 ∨ k = 5 ∨ k = 6) with h5 | rfl | rfl
-    · rw [show (⟨k, hk⟩ : Fin 7) = Fin.castAdd 2 ⟨k, h5⟩ from rfl, ahL_mulVec_castAdd]
-      exact mvPolynomialDeriv_hankelPoly_momentVec _ _
-    · rw [show (⟨5, hk⟩ : Fin 7) = 5 from rfl, ahL_mulVec_five hp]
-      simpa using mvPolynomialDeriv_hankelPoly_single (𝕜 := 𝕜) 1
-    · rw [show (⟨6, hk⟩ : Fin 7) = 6 from rfl, ahL_mulVec_six hp]
-      exact mvPolynomialDeriv_hankelPoly_momentVec _ _
-  rwa [hz, ContinuousLinearMap.zero_comp] at h
+theorem ahPoly_singular (hp : AHGeneric p) (k : Fin 7) (j : Fin 5) :
+    MvPolynomial.eval (p k) (MvPolynomial.pderiv j (ahPoly p)) = 0 := by
+  refine (eval_pderiv_bind₁_linear (ahL p) hankelPoly (p k) j).trans
+    (Finset.sum_eq_zero fun i _ => ?_)
+  rw [show (fun i => ∑ k', ahL p i k' * p k k') = ahL p *ᵥ p k from rfl]
+  obtain ⟨k, hk⟩ := k
+  rcases (by omega : k < 5 ∨ k = 5 ∨ k = 6) with h5 | rfl | rfl
+  · rw [show (⟨k, hk⟩ : Fin 7) = Fin.castAdd 2 ⟨k, h5⟩ from rfl, ahL_mulVec_castAdd,
+      eval_pderiv_hankelPoly_momentVec, zero_mul]
+  · rw [show (⟨5, hk⟩ : Fin 7) = 5 from rfl, ahL_mulVec_five hp]
+    simpa using congrArg (· * ahL p i j) (eval_pderiv_hankelPoly_single (𝕜 := 𝕜) 1 i)
+  · rw [show (⟨6, hk⟩ : Fin 7) = 6 from rfl, ahL_mulVec_six hp, eval_pderiv_hankelPoly_momentVec,
+      zero_mul]
 
 omit [CharZero 𝕜] in
 /-- The secant cubic is nonzero: `ahL p` is invertible and the Hankel cubic is `-1` at
@@ -329,9 +325,13 @@ theorem ahCubic_mem_veroneseForms (p : Fin 7 → Fin 5 → 𝕜) : ahCubic p ∈
 
 /-- **`(4,3,7)` defectivity** for seven nonzero points in the open set `AHGeneric`. -/
 theorem ah437_isDefective_of_generic (hp : AHGeneric p) (hp0 : ∀ k, p k ≠ 0) :
-    IsDefective (fun k => (veroneseDegParam 4 3 (p k)).tangentSpace) :=
-  isDefective_of_singular (by norm_num) p hp0 (by decide) (ahCubic_mem_veroneseForms p)
-    (ahCubic_ne_zero hp) (ahCubic_singular hp)
+    IsDefective (fun k => (veroneseTangent 4 3 (p k))) := by
+  obtain ⟨χ, hχ⟩ := ahCubic_mem_veroneseForms p
+  refine isDefective_of_singular (by norm_num) p hp0 (by decide) (P := ahPoly p)
+    (fun x => by rw [eval_ahPoly, ← hχ]; rfl) (fun h => ahCubic_ne_zero hp ?_)
+    (ahPoly_singular hp)
+  funext x
+  rw [← eval_ahPoly, h, map_zero, Pi.zero_apply]
 
 /-! ### §E — Seven general points are `AHGeneric` -/
 
@@ -437,14 +437,14 @@ end Genericity
 /-- **`σ₇(v₃(ℙ⁴))` is defective at general points** (the `(4,3,7)` case). -/
 theorem ah437_isDefective_general :
     ForGeneralPoints (𝕜 := 𝕜) 7 5
-      (fun p => IsDefective (fun k => (veroneseDegParam 4 3 (p k)).tangentSpace)) :=
+      (fun p => IsDefective (fun k => (veroneseTangent 4 3 (p k)))) :=
   (ForGeneralPoints.ne_zero.and forGeneralPoints_ahGeneric).mono fun _ h =>
     ah437_isDefective_of_generic h.2 h.1
 
 /-- **`σ₇(v₃(ℙ⁴))` is defective at every configuration of seven nonzero points**: the defect at
 general points propagates everywhere by semicontinuity. -/
 theorem ah437_isDefective (p : Fin 7 → Fin 5 → 𝕜) (hp : ∀ k, p k ≠ 0) :
-    IsDefective (fun k => (veroneseDegParam 4 3 (p k)).tangentSpace) :=
+    IsDefective (fun k => (veroneseTangent 4 3 (p k))) :=
   isDefective_of_forGeneralPoints (by norm_num) ah437_isDefective_general p hp
 
 end AlexanderHirschowitzCubic
