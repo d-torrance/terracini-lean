@@ -19,7 +19,10 @@
 \newunicodechar{≠}{\ensuremath{\neq}}
 \newunicodechar{⨆}{\ensuremath{\bigvee}}
 \newunicodechar{ᵢ}{\ensuremath{_i}}
+\newunicodechar{₀}{\ensuremath{_0}}
 \newunicodechar{₁}{\ensuremath{_1}}
+\newunicodechar{₂}{\ensuremath{_2}}
+\newunicodechar{₃}{\ensuremath{_3}}
 
 
 \newtheorem{theorem}{Theorem}[section]
@@ -643,27 +646,111 @@ Theorem~\ref{thm:step} does not apply to cubics: its residual consists of about
 $(n+3)/3$ double points in degree $2$, which lie in the defective range of
 quadrics. Brambilla and Ottaviani~\cite[\S5]{BO08} prove the case of cubics by a
 three-level induction, which we formalize in the linear-algebra form of
-\cite[Example 4.9]{TV21}. Write $n = t + 4$. The points are specialized to a
-lattice of coordinate subspaces $U_0, U_1, U_2$, where $U_b$ is cut out by the
-coordinates $3b, 3b+1, 3b+2$, so that the corresponding subspaces
-$\hat P_b = S^3 U_b$ of $A_3$ are spanned by monomials. A number of points
-$s(t)$ is distributed on intersections of the $U_b$ by Pascal's rule, and the
-statements $A_{i,K}(t)$ assert lower bounds on
-$\hat P_0 + \dots + \hat P_{i-1} + \sum_k T_{p_k}$ for general points in the
-configuration. Two steps give chains of lower bounds:
+\cite[Example 4.9]{TV21}. The cases $n \le 4$ are rank certificates; we now
+describe the case $n \ge 5$.
+
+\subsection{Lattice configurations}
+Write $n = t + 4$ with $t \ge 1$, so that the ambient space $A_3$ of
+$v_3(\PP^{t+4})$ has dimension $N(t) = \binom{t+7}{3}$, and the critical
+numbers of points are $s_2(t) = \lceil N(t)/(t+5) \rceil$ and
+$s_1(t) = \lfloor N(t)/(t+5) \rfloor$, that is, $\lceil (t+7)(t+6)/6 \rceil$
+and $\lfloor (t+7)(t+6)/6 \rfloor$. Both satisfy
+\begin{equation}\label{eq:s}
+  s(t + 3) = s(t) + (t + 8).
+\end{equation}
+For $b = 0, 1, 2$ let $U_b \subset \kk^{t+5}$ be the coordinate subspace where
+the coordinates $3b, 3b+1, 3b+2$ (block $b$) vanish, and let
+$\hat P_b = S^3 U_b \subseteq A_3$, the span of the coordinates of the monomials
+avoiding block $b$; it has dimension $N(t-3)$.
+
+A \emph{configuration on $K \le 3$ lattice spaces at level $t$} places points at
+\emph{locations} $I \subseteq \{0, \dots, K-1\}$, a point at location $I$ being a
+general point of $\bigcap_{b \in I} U_b$. The number of points at $I$ is
+$\nabla^{K - |I|} s\,(t - 3|I|)$, where $\nabla f(t) = f(t) - f(t-3)$; by
+\eqref{eq:s}, $\nabla s(t') = t' + 5$, $\nabla^2 s = 3$ and $\nabla^3 s = 0$
+(\lean{countAt}). For $i \le K$, the statement $A_{i,K}(t) \ge m$
+(\lean{Good s t K i m}) says that for general such points,
+\[
+  \dim\Bigl(\hat P_0 + \dots + \hat P_{i-1} + \sum_p T_p\Bigr) \ge m.
+\]
+For $K = 0$ this is a statement about $s(t)$ general points of $\PP^{t+4}$, and
+$A_{0,0}(t) \ge N(t)$ for $s = s_2$ is $\mathrm{AH}_{t+4,3}(s_2(t))$.
+
+\subsection{The two steps}
+\emph{Specialization} (\lean{Good.of\_succ}). By Pascal's rule
+$\nabla^{e} s(t') = \nabla^{e+1} s(t') + \nabla^{e} s(t' - 3)$, the points at
+location $J$ of the configuration on $K$ spaces split into the points at $J$
+and at $J \cup \{K\}$ of the configuration on $K + 1$ spaces. So the latter is a
+specialization of the former, and by semicontinuity
+$A_{i,K+1}(t) \ge m$ implies $A_{i,K}(t) \ge m$.
+
+\emph{Trace} (\lean{Good.trace}). In the configuration on $K + 1$ spaces at level
+$t + 3$, the points on $U_i$ are, through the embedding
+$\kk^{t+5} \cong U_i \subset \kk^{t+8}$ that skips block $i$, a configuration on $K$
+spaces at level $t$, and their tangent spaces lie in $\hat P_i$. Grassmann's
+formula applied to $\hat P_i$ gives
+\[
+  A_{i,K}(t) \ge m_1 \ \text{and}\ A_{i+1,K+1}(t+3) \ge m_2
+  \implies A_{i,K+1}(t+3) \ge m_2 + m_1 - N(t).
+\]
+Following the trace by a specialization gives, for $i = 0, 1, 2$,
+\begin{equation}\label{eq:cubicstep}
+  A_{i,i}(t) \ge m_1 \ \text{and}\ A_{i+1,i+1}(t+3) \ge m_2
+  \implies A_{i,i}(t+3) \ge m_2 + m_1 - N(t)
+\end{equation}
+(\lean{step₀}, \lean{step₁}, \lean{step₂}).
+
+\subsection{The chains}
+For $s = s_2$ every statement is superabundant: the target is $A_{i,i}(t) \ge N(t)$,
+and then $m_2 + m_1 - N(t) = N(t+3)$ in~\eqref{eq:cubicstep}. The uniform case
+$A_{3,3}(t) \ge N(t)$ holds for all $t \ge 4$: only the nine points at the
+singletons $\{0\}, \{1\}, \{2\}$ contribute outside
+$\hat P_0 + \hat P_1 + \hat P_2$, and their tangent vectors fill the $27$
+monomials meeting all three blocks, which involve only the first nine
+coordinates (\lean{good\_three}, one certificate). Then~\eqref{eq:cubicstep}
+gives $A_{2,2}(t)$ for $t \ge 7$, then $A_{1,1}(t)$ for $t \ge 4$, then
+$A_{0,0}(t)$ for $t \ge 1$, each from three base cases
+$A_{i,i}(t)$ with $3i < t \le 3i + 3$ (\lean{super₂}, \lean{super₁}, \lean{super₀}).
+So $s_2(t)$ general points fill $A_3$, and so do more.
+
+For fewer points, if $t \not\equiv 1 \pmod 3$ then $t + 5$ divides $N(t)$, so
+$s_1(t) = s_2(t)$ and the filling points have independent tangent spaces. If
+$t \equiv 1 \pmod 3$, the chain for $s = s_1$ has targets
+$A_{0,0}(t) \ge (t+5)\, s_1(t)$ and $A_{1,1}(t) \ge N(t) - 1$, with new base
+cases at $t = 1$ and $t = 4$ (\lean{sub₀}, \lean{sub₁}). The statements
+$A_{2,2}$ and $A_{3,3}$ are shared with the first chain. A certificate lists only
+some of the points of a configuration, which suffices because a lower bound for
+some of the points is a lower bound for all of them, and at levels $2$ and $3$
+the only point counts that depend on $s$ are at locations with $|I| \ge 2$,
+which the certificates do not use (\lean{cubic\_B₂}, \lean{cubic\_B₃}).
+
+\subsection{An example: \texorpdfstring{$\PP^8$}{P8}}
+Let $n = 8$, so $t = 4$, $N(4) = \binom{11}{3} = 165$ and
+$s_2(4) = \lceil 165/9 \rceil = 19$. We show that $19$ general points of
+$\kk^9$ have tangent spaces filling $A_3$.
 \begin{itemize}
-  \item \emph{specialization} (\lean{Good.of\_succ}): a configuration on $K+1$
-  lattice spaces is one on $K$ of them with some points pushed into $U_K$;
-  \item \emph{trace} (\lean{Good.trace}): the points on $U_i$ form, along the
-  embedding that skips block $i$, the configuration of $A_{i,K}(t-3)$, and
-  Grassmann's formula bounds $A_{i,K+1}(t)$ below by $A_{i+1,K+1}(t)$ and
-  $A_{i,K}(t-3)$.
+  \item \emph{Specialization.} By Pascal's rule, $s_2(4) = 19 = 9 + 10$, where
+  $9 = \nabla s_2(4)$ and $10 = s_2(1)$. So the $19$ general points specialize to
+  $9$ general points and $10$ general points of $U_0 \cong \kk^6$: the
+  configuration on $K = 1$ lattice space at level $4$.
+  \item \emph{Base case $A_{1,1}(4)$.} For that configuration,
+  $\hat P_0 + \sum_p T_p = A_3$. Since $\hat P_0$ is spanned by the $56$
+  monomials avoiding block $0$, this says that the tangent vectors, restricted to
+  the $165 - 56 = 109$ monomials meeting block $0$, have rank $109$: a
+  $109 \times 171$ integer matrix (19 points, 9 directions each), certified by
+  \lean{cubicB1t4}.
+  \item \emph{Base case $A_{0,0}(1)$.} $10$ general points of $\kk^6$
+  (cubics in $\PP^5$, $N(1) = 56$) have tangent spaces filling $S^3 \kk^6$: a
+  $56 \times 60$ matrix, certified by \lean{cubicB0t1}.
+  \item \emph{Trace.} The $10$ points on $U_0$ form the configuration of
+  $A_{0,0}(1)$ inside $\hat P_0 \cong S^3 U_0$. Grassmann's formula gives
+  $\dim \sum_p T_p \ge 165 + 56 - 56 = 165$ for the specialized configuration
+  ($A_{0,1}(4) \ge 165$), and specialization gives $A_{0,0}(4) \ge 165$ for $19$
+  general points.
 \end{itemize}
-Two chains---one for $\lceil N/(n+1) \rceil$ points, where every statement is
-superabundant, and one for $\lfloor N/(n+1) \rfloor$ points when
-$t \equiv 1 \pmod 3$---reduce the theorem to finitely many base cases
-$A_{i,i}(t)$ with $3i < t \le 3i + 3$, and the cases $n \le 4$ are checked
-directly. All of these are rank certificates (Table~\ref{tab:certificates}).
+For $t \ge 7$ the same pattern runs through all three levels: $A_{0,0}(t)$ needs
+$A_{1,1}(t)$, which needs $A_{2,2}(t)$, which needs $A_{3,3}(t)$, each one step
+down at level $t - 3$.
 
 \section{Rank certificates and Macaulean}\label{sec:certificates}
 
