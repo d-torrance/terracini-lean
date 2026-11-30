@@ -16,7 +16,13 @@ field the same map is a smooth local parametrization in the sense of Terracini's
 So for `𝕜 = ℝ` or `ℂ` the span in the theorem is the image of the derivative of the addition
 map `Φ(u) = ∑ᵢ v_d(uᵢ)` (`terraciniLemma_derivative`), which by Terracini's Lemma is the tangent
 space to the secant variety `σ_r(v_d(ℙⁿ))` at a general point
-(`alexanderHirschowitz_localParam`).
+(`alexanderHirschowitz_localParam`). When the points fill the ambient space this needs no
+hypothesis: the tangent cone to the secant variety then spans the ambient space
+(`alexanderHirschowitz_span_tangentConeAt_secantVariety`).
+
+The secant variety here is the closure, in the topology of `𝕜`, of the set of `r`-fold sums of
+points of the cone: the cone over `σ_r(v_d(ℙⁿ))`. Over `ℂ` this is the Zariski closure; over `ℝ`
+it may be smaller.
 -/
 
 @[expose] public section
@@ -75,5 +81,27 @@ theorem alexanderHirschowitz_localParam [CharZero 𝕜] (n d r : ℕ) (hd : 1 �
         IsAHException n d r) := by
   simp_rw [tangentSpace_veroneseDegParam]
   exact alexanderHirschowitz n d r hd
+
+/-- **In the filling range, the tangent cone to the secant variety spans the ambient space** (no
+generic-smoothness hypothesis). If
+`binom(n+d,d) ≤ r(n+1)` and `(n, d, r)` is not an exception, then for `r` general points the tangent
+cone to the secant variety `σ_r` of the cone over `v_d(ℙⁿ)`, at the sum of the points of the cone,
+spans the whole ambient space. In the filling case the dimension count of Terracini's Lemma holds
+automatically (`span_tangentConeAt_secantVariety_eq_top`), so this follows from
+`alexanderHirschowitz` alone. -/
+theorem alexanderHirschowitz_span_tangentConeAt_secantVariety [CharZero 𝕜] (n d r : ℕ)
+    (hd : 1 ≤ d) (hN : (n + d).choose d ≤ r * (n + 1)) (hexc : ¬ IsAHException n d r) :
+    ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
+      Submodule.span 𝕜 (tangentConeAt 𝕜 (secantVariety r (Set.range (veroneseDeg n d)))
+        (∑ k, veroneseDeg n d (p k))) = ⊤) :=
+  ((alexanderHirschowitz n d r hd).and ForGeneralPoints.ne_zero).mono fun p ⟨h, hp⟩ => by
+    have hnd : ¬ IsDefective (fun k => veroneseTangent n d (p k)) := fun hdef => hexc (h.mp hdef)
+    unfold IsDefective at hnd
+    rw [expectedDim_veroneseTangent hd p hp, min_eq_left hN, not_lt,
+      ← finrank_ambient_veroneseDeg (𝕜 := 𝕜)] at hnd
+    have htop : ⨆ k, veroneseTangent n d (p k) = ⊤ :=
+      Submodule.eq_top_of_finrank_eq ((Submodule.finrank_le _).antisymm hnd)
+    exact span_tangentConeAt_secantVariety_eq_top (fun k => veroneseDeg n d (p k))
+      (fun k => veroneseDegParam n d (p k)) (by simp_rw [tangentSpace_veroneseDegParam]; exact htop)
 
 end VeroneseCone

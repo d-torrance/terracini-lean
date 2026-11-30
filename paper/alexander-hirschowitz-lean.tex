@@ -839,28 +839,67 @@ routine to certify.
 \section{Terracini's Lemma}\label{sec:terracini}
 
 Terracini's Lemma says that for general points $v_1, \dots, v_r$ of the cone
-$\hat X \subseteq E$ over a variety $X$, the tangent space to the secant variety
-at $v_1 + \dots + v_r$ is $T_{v_1}\hat X + \dots + T_{v_r} \hat X$. The
-formalization works over a nontrivially normed field, with \emph{local
-parametrizations}: maps $f_i$ from a normed space into $E$ with Fr\'echet
-derivative at a base point, landing in $\hat X$ near it. The derivative of the
-addition map $\Phi(u) = \sum_i f_i(u_i)$ has image
-$\sum_i T_{v_i} \hat X$ (\lean{terraciniLemma\_derivative}), and this image lies in
-the span of Mathlib's tangent cone to the secant variety at $\sum_i v_i$
-(\lean{range\_combinedDerivative\_le\_span\_tangentConeAt}). Equality is the
-statement that $\Phi$ has maximal rank at a general point, which follows from
-generic smoothness in characteristic zero; this is not in Mathlib, and
-\lean{terraciniLemma\_tangentCone} takes the dimension count as a hypothesis. When
-the tangent spaces span $E$ the hypothesis holds automatically
-(\lean{span\_tangentConeAt\_secantVariety\_eq\_top}).
+$\hat X \subseteq E$ over a variety $X \subseteq \PP(E)$, the tangent space to the
+secant variety at $v_1 + \dots + v_r$ is $T_{v_1}\hat X + \dots + T_{v_r} \hat X$.
 
-For the Veronese cone, \lean{VeroneseCone} shows that $v_d$ is such a
-parametrization over a normed field and that its tangent spaces are the
-$T_p$ of Section~\ref{sec:statement}, and restates Theorem~\ref{thm:AH} in that
-language (\lean{alexanderHirschowitz\_localParam}). The development also contains
-worked examples: rational normal curves, the Segre quadric
-$\PP^1 \times \PP^1 \subset \PP^3$, the defective Segre threefold
-$\PP^1 \times \PP^1 \times \PP^1 \subset \PP^7$, and the plane cubic
+\subsection*{Cones and secant varieties}
+The formalization works throughout with affine cones, over a nontrivially normed
+field $\kk$ and a finite-dimensional normed space $E$. For a subset
+$\hat X \subseteq E$, the secant set is the set of sums $v_1 + \dots + v_r$ with
+$v_i \in \hat X$, and the secant variety $\sigma_r(\hat X)$ is its closure in the
+topology of $E$ (\lean{secantSet}, \lean{secantVariety}). For a cone, the sums of
+$r$ points are exactly the points of the spans of $r$ points, so $\sigma_r(\hat X)$
+is the cone over the secant variety $\sigma_r(X)$. For the Veronese variety,
+$\hat X$ is the image of $v_d$ (which contains $0$), and the projective statement is
+obtained through the order isomorphism between subspaces of $E$ and projective
+subspaces of $\PP(E)$ (\lean{terraciniLemma\_projective}). Two conventions should
+be noted. The closure is topological: over $\mathbb{C}$ the Euclidean closure of
+the secant set equals its Zariski closure, but over $\mathbb{R}$ it may be smaller.
+And the tangent space to $\sigma_r(\hat X)$ is taken to be the span of Mathlib's
+(topological) tangent cone, which agrees with the Zariski tangent space at smooth
+points over $\mathbb{C}$; this comparison is not formalized.
+
+\subsection*{The statement and its hypotheses}
+A \emph{local parametrization} of $\hat X$ at $v$ (\lean{LocalParam}) is a map $f$
+from a normed space into $E$ with $f(u_0) = v$, landing in $\hat X$ near $u_0$, with
+a Fr\'echet derivative at $u_0$; its tangent space is the image of the derivative.
+The derivative of the addition map $\Phi(u) = \sum_i f_i(u_i)$ has image
+$\sum_i T_{v_i} \hat X$ (\lean{terraciniLemma\_derivative}), and this image lies in
+the span of the tangent cone to $\sigma_r(\hat X)$ at $\sum_i v_i$
+(\lean{range\_combinedDerivative\_le\_span\_tangentConeAt}). Equality is the
+statement that the span of the tangent cone has dimension at most the rank of
+$d\Phi$, which at general points follows from generic smoothness in
+characteristic zero. This is not in Mathlib, and \lean{terraciniLemma\_tangentCone}
+takes it as its only hypothesis (\lean{hgeneric}). There are no further hidden
+hypotheses: the local parametrizations are data, and for the Veronese cone they are
+constructed in \lean{VeroneseCone}, which shows that $v_d$ has Fr\'echet derivative
+$dv_d(p)$ and so that the tangent spaces are the $T_p$ of
+Section~\ref{sec:statement} (\lean{tangentSpace\_veroneseDegParam},
+\lean{alexanderHirschowitz\_localParam}).
+
+When the tangent spaces span $E$, the hypothesis holds automatically
+(\lean{span\_tangentConeAt\_secantVariety\_eq\_top}). Combined with
+Theorem~\ref{thm:AH}, this gives a statement about the secant variety itself with
+no hypothesis:
+
+\begin{corollary}[\lean{alexanderHirschowitz\_span\_tangentConeAt\_secantVariety}]
+Let $\kk$ be a nontrivially normed field of characteristic zero, $d \ge 1$,
+$\binom{n+d}{d} \le r(n+1)$, and suppose $(n, d, r)$ is not an exception. Then for
+general $p_1, \dots, p_r \in \kk^{n+1}$, the tangent cone to
+$\sigma_r(\hat X)$ at $v_d(p_1) + \dots + v_d(p_r)$ spans $A_d$, where
+$\hat X = v_d(\kk^{n+1})$.
+\end{corollary}
+
+In this situation $d\Phi$ is surjective at the chosen points, so over $\mathbb{R}$
+or $\mathbb{C}$ the map $\Phi$ is a submersion there, its image contains an open
+set, and hence $\sigma_r(v_d(\PP^n)) = \PP(A_d)$ over $\mathbb{C}$; this last
+deduction is classical and not formalized. In the subabundant range, the
+corresponding statement about $\dim \sigma_r(v_d(\PP^n))$ depends on
+\lean{hgeneric}.
+
+The development also contains worked examples of Terracini's Lemma: rational normal
+curves, the Segre quadric $\PP^1 \times \PP^1 \subset \PP^3$, the defective Segre
+threefold $\PP^1 \times \PP^1 \times \PP^1 \subset \PP^7$, and the plane cubic
 $y^2 = x^3 + 1$, whose charts come from the implicit function theorem.
 
 \section{The formalization}\label{sec:formalization}

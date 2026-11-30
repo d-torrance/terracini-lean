@@ -156,7 +156,12 @@ the tangent spaces span `E`, it holds automatically
 descends the statement to `ℙ(E)`.
 
 The Alexander–Hirschowitz theorem above is stated directly about spans of
-tangent spaces. It does not depend on this hypothesis.
+tangent spaces. It does not depend on this hypothesis. In the filling range
+(`binom(n+d, d) ≤ r(n+1)`, not an exception) the hypothesis holds automatically,
+so the tangent cone to the secant variety spans the ambient space with no
+hypothesis (`alexanderHirschowitz_span_tangentConeAt_secantVariety`). The secant variety is
+the closure, in the topology of `𝕜`, of the `r`-fold sums of points of the cone:
+over `ℂ` this is the Zariski closure, over `ℝ` it may be smaller.
 
 Worked examples:
 - **`RationalNormalCurves`:** the parabola and the twisted cubic.

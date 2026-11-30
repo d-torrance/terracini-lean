@@ -88,6 +88,7 @@ general point `p` of their span, `T_p σᵣ(X) = ⟨T_{p₁}X, …, T_{pᵣ}X⟩
 | `alexanderHirschowitz_interpolation` | the same, in the original form: general double points impose independent conditions on forms |
 | `finrank_iSup_veroneseTangent_add_finrank_singularForms` | the span of the tangent spaces and the forms singular at the points have complementary dimensions |
 | `alexanderHirschowitz_localParam` | the same, for the tangent spaces of `LocalParam`s over a normed field |
+| `alexanderHirschowitz_span_tangentConeAt_secantVariety` | in the filling range, the tangent cone to the secant variety spans the ambient space (no hypotheses) |
 | `alexanderHirschowitz_exceptions_isDefective` | the exceptions are defective at every configuration of nonzero points |
 | `alexanderHirschowitz_quadric` | quadrics: defective iff `2 ≤ r ≤ n` |
 | `alexanderHirschowitz_cubic` | cubics: defective iff `(n, r) = (4, 7)` |
