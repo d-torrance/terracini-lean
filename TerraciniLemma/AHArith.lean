@@ -123,13 +123,6 @@ theorem polyB {n d : ℕ} (hn : 2 ≤ n) (hd : 2 ≤ d) :
   obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le hd
   ring_nf; omega
 
-theorem polyC {n d : ℕ} (h : (9 ≤ n ∧ 2 ≤ d) ∨ (2 ≤ n ∧ 9 ≤ d)) :
-    6 * ((d + 2) * (n + 1) * (n + 3)) ≤ (d + 1) * ((n + d + 2) * (n + d + 1) * (n + d)) := by
-  rcases h with ⟨hn, hd⟩ | ⟨hn, hd⟩ <;>
-  · obtain ⟨a, rfl⟩ := Nat.exists_eq_add_of_le hn
-    obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le hd
-    ring_nf; omega
-
 theorem polyD {n d : ℕ} (h : (9 ≤ n ∧ 2 ≤ d) ∨ (2 ≤ n ∧ 9 ≤ d)) :
     6 * ((n ^ 2 + n + 1) * (d + 2) * (n + d + 2))
       ≤ n * (d + 1) * ((n + d + 2) * (n + d + 1) * (n + d)) := by
@@ -143,11 +136,10 @@ theorem polyE {n : ℕ} (hn : 9 ≤ n) : 8 * (2 * n ^ 2 + 5 * n + 5) ≤ (n + 4)
   ring_nf; omega
 
 /-- The lower bound for `N_{d+1} = binom(n+d+2, d+1)` used for large `n` or `d`, in the form of
-the four inequalities the step needs. -/
+the three inequalities the step needs. -/
 theorem big_bounds {n d : ℕ} (hn : 1 ≤ n) (hd : 2 ≤ d) (hbig : 9 ≤ n ∨ 9 ≤ d) :
     let x := (n + 1 + (d + 1)).choose (d + 1)
     (n ^ 2 + 3 * n + 1) * (d + 2) ≤ x * (n + 1) ∧
-    (d + 2) * (n + 1) * (n + 3) ≤ (d + 1) * x ∧
     (n ^ 2 + n + 1) * (d + 2) * (n + d + 2) ≤ x * n * (d + 1) ∧
     (d = 2 → 4 * (2 * n ^ 2 + 5 * n + 5) ≤ 3 * x) := by
   intro x
@@ -161,7 +153,7 @@ theorem big_bounds {n d : ℕ} (hn : 1 ≤ n) (hd : 2 ≤ d) (hbig : 9 ≤ n ∨
       have : 2 ∣ (d + 3) * (d + 3 - 1) := (Nat.even_mul_pred_self (d + 3)).two_dvd
       rw [Nat.div_mul_cancel this, show d + 3 - 1 = d + 2 by omega]
     obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le hd9
-    refine ⟨?_, ?_, ?_, by omega⟩ <;> nlinarith
+    refine ⟨?_, ?_, by omega⟩ <;> nlinarith
   · have hx : (n + d + 2) * (n + d + 1) * (n + d) ≤ 6 * x := by
       have h3 := choose_three_mul (n + d + 2)
       have hle : (n + d + 2).choose 3 ≤ x := by
@@ -171,12 +163,9 @@ theorem big_bounds {n d : ℕ} (hn : 1 ≤ n) (hd : 2 ≤ d) (hbig : 9 ≤ n ∨
       rw [show n + d + 2 - 1 = n + d + 1 by omega, show n + d + 2 - 2 = n + d by omega] at h3
       omega
     have hreg : (9 ≤ n ∧ 2 ≤ d) ∨ (2 ≤ n ∧ 9 ≤ d) := by omega
-    refine ⟨?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_⟩
     · have := polyB hn2 hd
       have := Nat.mul_le_mul_left (n + 1) hx
-      nlinarith
-    · have := polyC hreg
-      have := Nat.mul_le_mul_left (d + 1) hx
       nlinarith
     · have := polyD hreg
       have := Nat.mul_le_mul_left (n * (d + 1)) hx
@@ -197,7 +186,7 @@ hold for every `k` with `k(n+2)` within `n + 1` of `N_{d+2}`. -/
 theorem stepOK_of_bounds {n d k : ℕ} (hn : 1 ≤ n) (hd : 2 ≤ d) (hbig : 9 ≤ n ∨ 9 ≤ d)
     (hk1 : (n + 1 + (d + 2)).choose (d + 2) ≤ k * (n + 2) + (n + 1))
     (hk2 : k * (n + 2) ≤ (n + 1 + (d + 2)).choose (d + 2) + (n + 1)) : StepOK n d k := by
-  obtain ⟨hQB, hQC, hQD, hQE⟩ := big_bounds hn hd hbig
+  obtain ⟨hQB, hQD, hQE⟩ := big_bounds hn hd hbig
   set NH := (n + (d + 2)).choose (d + 2) with hNH
   set x := (n + 1 + (d + 1)).choose (d + 1) with hx
   set Nd := (n + 1 + d).choose d with hNd
