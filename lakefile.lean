@@ -13,6 +13,10 @@ require mathlib from git
 @[default_target]
 lean_lib «TerraciniLemma»
 
+/-- Tests: the certificate checker rejects corrupted certificates. -/
+@[default_target]
+lean_lib TerraciniLemmaTest
+
 /-- Computes the rank certificates of the base cases with Macaulay2 (via Macaulean) and
 writes them to `TerraciniLemma/CubicCertificates/`. Run from the repository root:
 `lake exe certificates`. -/

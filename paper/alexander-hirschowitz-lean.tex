@@ -796,6 +796,30 @@ certificate machinery is now part of Macaulean:
 Certificates are computed once, by \lean{lake exe certificates}, and stored as
 Lean source. Building the formalization does not need Macaulay2.
 
+\subsection*{Trusted base}
+What must be trusted is the Lean kernel and the statement of the theorem. Each
+certificate is proved correct by \lean{decide +kernel}: the kernel itself
+reduces \lean{check A m n c} to \lean{true}, with no help from the elaborator or the
+compiler (we do not use \lean{native\_decide}, which would trust compiled code).
+The kernel performs arithmetic on natural-number literals---addition,
+multiplication, division, remainder and comparisons, which is all the checker
+uses---with GMP, so GMP is part of the trusted base; operations on integers
+reduce to these. Macaulay2, the MRDI serialization, the JSON-RPC transport and the
+generator are not trusted: a wrong certificate is rejected by the kernel, and
+cannot be used. The certificate format is justified by a formal proof, the
+soundness theorem \lean{RankCertificate.le\_rank\_of\_check}, and the matrices the
+certificates are checked against are related to tangent spaces by formal proofs
+(\lean{good\_of\_check}, \lean{DegreeCertificate.le\_finrank\_of\_check}).
+
+As a test of the checker, \lean{TerraciniLemmaTest.CertificateMutations} takes the
+genuine $20 \times 20$ certificate for cubics in $\PP^3$ and seven corruptions of it:
+an entry of the inverse changed by one, a changed coordinate of a point, a
+different prime modulus, two swapped columns, a larger claimed minor, an
+out-of-range row index, and the modulus $1$, for which every congruence would
+hold. The kernel proves that the genuine certificate passes and that each
+corruption fails, and this test is part of every build. We have not re-checked the
+development with an independent implementation of Lean's type theory.
+
 \subsection*{Cost}
 The kernel keeps every intermediate term of a declaration while checking it, so
 its memory grows with the size of the computation, at roughly 15~KB per

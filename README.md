@@ -204,7 +204,10 @@ The certificate machinery is part of
   `CubicBaseCases` and `DegreeCertificate` relate the matrices to tangent
   spaces.
 - **Trust.** Neither Macaulay2 nor its output is trusted: each certificate is
-  checked by `decide +kernel`. Building the project does not need Macaulay2.
+  checked by `decide +kernel` (the kernel, with its GMP-backed arithmetic on
+  natural numbers, is the trusted base; `native_decide` is not used). Building
+  the project does not need Macaulay2. `TerraciniLemmaTest` checks that the
+  kernel rejects corrupted versions of a real certificate.
 - **Memory.** The kernel keeps every intermediate term of a declaration, so each
   check is split into chunks of rows of `B`, one declaration each. Each
   certificate file also imports the previous one, so that Lake checks them one
