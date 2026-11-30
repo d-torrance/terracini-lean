@@ -134,6 +134,15 @@ dimension of the space of forms singular at the points
 defective at \emph{every} configuration of nonzero points, not only at general
 ones.
 
+The contribution of this paper is the formalization. The theorem and its proof
+are those of Alexander--Hirschowitz and Brambilla--Ottaviani, and we claim no
+new mathematical result. Two of the changes below were made to make the
+formalization feasible, but may be of independent interest. One is the
+linear-algebraic form of the differential Horace lemma (Lemma~\ref{lem:horace}),
+which needs no schemes or limits. The other is the rank certificate, a format
+for proving lower bounds on ranks in any proof assistant that can evaluate a
+small program in its kernel.
+
 The proof follows Brambilla and Ottaviani~\cite{BO08}, with the following
 changes.
 \begin{enumerate}
@@ -491,7 +500,8 @@ $\mu(t) = (1, t, t^2, t^3, t^4)$ for the moment curve.
   \item \emph{The cubic through the seven points.} Let $F(y) = H(Ly)$, a cubic
   form. By the chain rule for a linear substitution
   (\lean{eval\_pderiv\_bind₁\_linear}),
-  $\nabla F(p) = L^{\mathsf T} \nabla H(Lp)$, which vanishes at the seven points
+  the gradient $(\partial F / \partial y_j)_j$ satisfies
+  $\operatorname{grad} F(p) = L^{\mathsf T} \operatorname{grad} H(Lp)$, which vanishes at the seven points
   by steps~1 and~4 (\lean{ahPoly\_singular}). And $F \ne 0$: the matrix $L$ is
   invertible, since $\det L = \det V \cdot \prod_i w_i \cdot \prod_i U_i^{-1}
   \cdot (\det M)^4$ (\lean{det\_ahL\_ne\_zero}), and $H(0, 0, 1, 0, 0) = -1$
@@ -739,9 +749,18 @@ $\PP^2$, 6 & $9$, $10$ & at $k = 10$, trace $\mathrm{AH}_{2,4}(5)$ exceptional &
 \bottomrule
 \end{tabular}
 \medskip
-\caption{The special cases of the induction (\lean{AHArith.Special}). In all
-the explicit choices $\varepsilon = 0$. For quartics in $\PP^2$, $\PP^3$, $\PP^4$
-the remaining values of $k$ follow from $k \pm 1$ by monotonicity.}
+\caption{The special cases of the induction (\lean{AHArith.Special}). Each row
+is a space $\PP^m$, $m = n + 1$, and a degree $d + 2$ in which the standard
+choice fails for some critical number $k$ of points: the $u$ points of the trace
+on $H$ and the $\varepsilon$ points moved by the differential Horace lemma, as
+given by the standard choice, do not satisfy the hypotheses of
+Theorem~\ref{thm:step}. The third column gives the reason. Either $k$ is itself
+an exception, or one of the inputs of the step is: the trace
+$\mathrm{AH}_{n,d+2}(u)$, or the third input
+$\mathrm{AH}_{n+1,d}(k - u - \varepsilon)$. The last column gives the choice
+used instead, always with $\varepsilon = 0$. Where it names other values of $k$
+(quartics in $\PP^2$, $\PP^3$, $\PP^4$), the critical values follow from
+$k \pm 1$ by monotonicity.}
 \label{tab:special}
 \end{table}
 
@@ -770,9 +789,13 @@ avoiding block $b$; it has dimension $N(t-3)$.
 
 A \emph{configuration on $K \le 3$ lattice spaces at level $t$} places points at
 \emph{locations} $I \subseteq \{0, \dots, K-1\}$, a point at location $I$ being a
-general point of $\bigcap_{b \in I} U_b$. The number of points at $I$ is
-$\nabla^{K - |I|} s\,(t - 3|I|)$, where $\nabla f(t) = f(t) - f(t-3)$; by
-\eqref{eq:s}, $\nabla s(t') = t' + 5$, $\nabla^2 s = 3$ and $\nabla^3 s = 0$
+general point of $\bigcap_{b \in I} U_b$. To count the points, let $\nabla$ be
+the backward difference with step $3$, acting on functions $f$ of the level:
+\[
+  (\nabla f)(t) = f(t) - f(t - 3).
+\]
+The number of points at $I$ is $(\nabla^{K - |I|} s)(t - 3|I|)$. By
+\eqref{eq:s}, $(\nabla s)(t') = t' + 5$, $\nabla^2 s = 3$ and $\nabla^3 s = 0$
 (\lean{countAt}). For $i \le K$, the statement $A_{i,K}(t) \ge m$
 (\lean{Good s t K i m}) says that for general such points,
 \[
@@ -783,7 +806,7 @@ $A_{0,0}(t) \ge N(t)$ for $s = s_2$ is $\mathrm{AH}_{t+4,3}(s_2(t))$.
 
 \subsection{The two steps}
 \emph{Specialization} (\lean{Good.of\_succ}). By Pascal's rule
-$\nabla^{e} s(t') = \nabla^{e+1} s(t') + \nabla^{e} s(t' - 3)$, the points at
+$(\nabla^{e} s)(t') = (\nabla^{e+1} s)(t') + (\nabla^{e} s)(t' - 3)$, the points at
 location $J$ of the configuration on $K$ spaces split into the points at $J$
 and at $J \cup \{K\}$ of the configuration on $K + 1$ spaces. So the latter is a
 specialization of the former, and by semicontinuity
@@ -835,7 +858,7 @@ $s_2(4) = \lceil 165/9 \rceil = 19$. We show that $19$ general points of
 $\kk^9$ have tangent spaces filling $A_3$.
 \begin{itemize}
   \item \emph{Specialization.} By Pascal's rule, $s_2(4) = 19 = 9 + 10$, where
-  $9 = \nabla s_2(4)$ and $10 = s_2(1)$. So the $19$ general points specialize to
+  $9 = (\nabla s_2)(4)$ and $10 = s_2(1)$. So the $19$ general points specialize to
   $9$ general points and $10$ general points of $U_0 \cong \kk^6$: the
   configuration on $K = 1$ lattice space at level $4$.
   \item \emph{Base case $A_{1,1}(4)$.} For that configuration,
@@ -902,19 +925,40 @@ Certificates are computed once, by \lean{lake exe certificates}, and stored as
 Lean source. Building the formalization does not need Macaulay2.
 
 \subsection*{Trusted base}
-What must be trusted is the Lean kernel and the statement of the theorem. Each
-certificate is proved correct by \lean{decide +kernel}: the kernel itself
-reduces \lean{check A m n c} to \lean{true}, with no help from the elaborator or the
-compiler (we do not use \lean{native\_decide}, which would trust compiled code).
-The kernel performs arithmetic on natural-number literals---addition,
-multiplication, division, remainder and comparisons, which is all the checker
-uses---with GMP, so GMP is part of the trusted base; operations on integers
-reduce to these. Macaulay2, the MRDI serialization, the JSON-RPC transport and the
-generator are not trusted: a wrong certificate is rejected by the kernel, and
-cannot be used. The certificate format is justified by a formal proof, the
-soundness theorem \lean{RankCertificate.le\_rank\_of\_check}, and the matrices the
-certificates are checked against are related to tangent spaces by formal proofs
-(\lean{good\_of\_check}, \lean{DegreeCertificate.le\_finrank\_of\_check}).
+A base case goes through five steps, from Macaulay2 to the theorem.
+\begin{enumerate}
+  \item \emph{Generation.} \lean{lake exe certificates} chooses points with
+  small integer coordinates and builds the integer matrix $A$. The Macaulay2
+  method \lean{rankCertificate} then finds the rows and columns of a
+  nonsingular minor modulo $p$, and its inverse.
+  \item \emph{Transport.} The matrix and the certificate travel between Lean and
+  Macaulay2 as MRDI over JSON-RPC, through the client function
+  \lean{Macaulay2.rankCertificate}.
+  \item \emph{Source.} \lean{Cert.toLean} writes the points, the certificate, and
+  one \lean{decide +kernel} proof per chunk as Lean source, which is stored in
+  the repository. From then on, no external tool is involved.
+  \item \emph{Kernel check.} The kernel evaluates \lean{check A m n c} on these
+  literals and must reach \lean{true}. It does so with no help from the
+  elaborator or the compiler. We do not use \lean{native\_decide}, which would
+  trust compiled code.
+  \item \emph{Meaning.} Formal proofs turn a passing check into a rank bound
+  (\lean{RankCertificate.le\_rank\_of\_check}), and the rank bound into a bound on
+  the span of tangent spaces (\lean{good\_of\_check},
+  \lean{DegreeCertificate.le\_finrank\_of\_check}).
+\end{enumerate}
+Steps~1--3 are untrusted, and each of them can fail. Macaulay2 could return a
+wrong minor or a wrong inverse; the transport could corrupt data; the generator
+could write the wrong numbers. Each of these failures produces a certificate
+that the kernel rejects in step~4, so the build fails, and no false statement can
+be proved. The generator chooses the points as well, but no choice of points
+can make a false statement true: the lemmas of step~5 hold for any points that
+pass the checks \lean{validPoints} and \lean{validRows}, which are also
+evaluated by the kernel. Nor is the checker \lean{check} itself trusted, since
+its meaning is fixed by the soundness theorem of step~5. What remains trusted is
+the following: the Lean kernel, including its arithmetic on literals (see the
+next paragraph); the axioms \lean{propext}, \lean{Classical.choice} and
+\lean{Quot.sound}; and the statement of the main theorem and the definitions it
+uses (Section~\ref{sec:classical}).
 
 \emph{GMP.} The kernel represents natural-number literals in binary, and it
 evaluates the basic operations on them with an arbitrary-precision library,
@@ -960,7 +1004,8 @@ depends only on the checker, so the certificates are not checked again when the
 rest of the development changes.
 
 Checking all the certificates takes $1077$~s of processor time on the Linux
-machine of Table~\ref{tab:certificates}. A clean build of the development
+machine of Table~\ref{tab:certificates}, about $1.5 \times 10^4$ multiply-adds
+per second. A clean build of the development
 (with Mathlib's precompiled files) takes $15$ minutes of wall-clock time there,
 since the certificates are checked essentially one after another. The largest
 single process is not a certificate but \lean{TerraciniLemma.CubicBaseCases},
@@ -1134,9 +1179,34 @@ $y^2 = x^3 + 1$, whose charts come from the implicit function theorem.
 
 \section{The formalization}\label{sec:formalization}
 
-The formalization uses Lean~4.35 and Mathlib~4.35. Apart from the generated
-certificates, it consists of about 7\,900 lines of Lean, about 6\,100 of them for the
-Alexander--Hirschowitz theorem, and the certificates take about 2\,300 more.
+The formalization uses Lean~4.35 and Mathlib~4.35. Table~\ref{tab:size} gives
+its size. The part used by the main theorem is its import closure; the rest is
+Terracini's Lemma, the local parametrizations of Section~\ref{sec:terracini}, and
+the worked examples. A clean build takes $15$ minutes
+(Section~\ref{sec:certificates}).
+
+\begin{table}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+& lines & definitions & theorems \\
+\midrule
+used by \lean{alexanderHirschowitz} & 6\,154 & 102 & 305 \\
+all, apart from certificates & 7\,915 & 140 & 369 \\
+generated certificates & 2\,265 & & 153 \\
+Macaulean: checker and soundness & 270 & & \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The size of the formalization. Lines include comments and
+documentation. Definitions count \lean{def}, \lean{abbrev} and
+\lean{structure} declarations. The theorems of the certificates are one per
+chunk, together with the lemmas that combine them.}
+\label{tab:size}
+\end{table}
+
+
 \lean{\#print axioms alexanderHirschowitz} reports only the standard axioms
 \lean{propext}, \lean{Classical.choice} and \lean{Quot.sound}, and the project
 contains no \lean{sorry}.
@@ -1293,6 +1363,31 @@ processor-hours for its nonlinear inequalities and about $15$ hours for its
 $43\,078$ linear programs~\cite{Flyspeck}. The certificates here are checked in
 under half an hour on a single machine (Section~\ref{sec:certificates}). The constraint
 that mattered was the memory of the kernel, not time.
+
+\subsection*{Limitations and portability}
+The development depends on Mathlib for multivariate polynomials, matrices and
+their ranks, finite-dimensional linear algebra and Lagrange interpolation. It is
+pinned to one version of Mathlib, and keeping it working with newer versions
+takes maintenance. The mathematics needs no more than this, and no schemes,
+topology or limits. So the linear-algebraic proof should port to any system with
+a comparable library, such as Isabelle/HOL or the Mathematical Components
+library of Rocq. The certificates need a way to evaluate a short program on
+large integers with a trusted checker. Rocq can do this by computational
+reflection, as the four colour theorem does. Systems that check computations by
+inference, such as HOL Light, would need to verify the arithmetic by proof,
+which is much slower. The proof is classical, as is usual in Mathlib, and uses
+only the three standard axioms. The certificates are the only part that is
+computed.
+
+The approach also has limits of scale and of scope. The cost of checking a
+certificate grows as $k^3$ for a $k \times k$ minor. The kernel checks about
+$1.5 \times 10^4$ multiply-adds per second (Section~\ref{sec:certificates}), so a
+minor of size $1000$ would take most of a day. That is feasible, but it is no
+longer routine. As explained above, the linear-algebraic reformulation is
+tailored to double points. It applies whenever the relevant tangent spaces are
+spanned by explicit polynomial vectors, as for the other varieties listed in
+Section~\ref{sec:certificates}. But it does not by itself extend to fat points
+of higher multiplicity.
 
 \subsection*{Use of AI}
 This paper was written by Claude Opus~5.5 (Anthropic). The formalization was
