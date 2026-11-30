@@ -934,7 +934,6 @@ reasons:
   \item the mutation test below runs the same arithmetic on inputs for which the
   check must fail.
 \end{itemize}
-% TODO: independent checkers (lake check --paranoid) -- fill in after the run
 
 As a test of the checker, \lean{TerraciniLemmaTest.CertificateMutations} takes the
 genuine $20 \times 20$ certificate for cubics in $\PP^3$ and seven corruptions of it:
@@ -947,15 +946,28 @@ development with an independent implementation of Lean's type theory.
 
 \subsection*{Cost}
 The kernel keeps every intermediate term of a declaration while checking it, so
-its memory grows with the size of the computation, at roughly 15~KB per
-multiply-add. Each certificate is therefore checked in chunks of rows of $B$,
-one declaration per chunk, and the chunks are combined by a lemma. Each
-certificate file imports the previous one, so that the build system checks
-them one at a time, and a full build stays below about 5~GB of memory. The
-integer matrices are defined in a module that depends only on the checker, so
-the certificates are not checked again when the rest of the development
-changes. Table~\ref{tab:certificates} lists the certificates; checking all of
-them takes about 15 minutes on an Apple M5 Pro.
+its memory grows with the size of the computation. Each certificate is therefore
+checked in chunks of rows of $B$, one declaration per chunk, and the chunks are
+combined by a lemma. The chunks are sized so that each takes at most about
+$1.5 \times 10^5$ multiply-adds. With that size, checking one certificate takes
+between $2.3$ and $3.9$~GB of memory, growing slowly with the size of the minor
+(Table~\ref{tab:certificates}). Without chunking, the memory would grow with the
+whole computation, $k^3$ multiply-adds for a $k \times k$ minor. Each cubic
+certificate file imports the previous one, so that the build system checks them
+one at a time. The certificate for $\mathrm{AH}_{5,4}(21)$ is independent of
+them and is checked alongside. The integer matrices are defined in a module that
+depends only on the checker, so the certificates are not checked again when the
+rest of the development changes.
+
+Checking all the certificates takes $1077$~s of processor time on the Linux
+machine of Table~\ref{tab:certificates}. A clean build of the development
+(with Mathlib's precompiled files) takes $15$ minutes of wall-clock time there,
+since the certificates are checked essentially one after another. The largest
+single process is not a certificate but \lean{TerraciniLemma.CubicBaseCases},
+which relates the certificates to tangent spaces, at $5.7$~GB. With Lake's
+default parallelism, the resident memory of the concurrent Lean processes sums to
+at most about $13$~GB. Since these processes share the memory-mapped files of
+the libraries, the actual use is somewhat lower.
 
 \begin{table}
 \centering
