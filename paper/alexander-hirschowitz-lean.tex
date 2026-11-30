@@ -163,6 +163,29 @@ computes certificates, a Lean client, and the verified checker---is part of
 Macaulean~\cite{MacauleanICMS, Macaulean}, the Lean--Macaulay2 interface, so that it can be
 used by other projects (Section~\ref{sec:certificates}).
 
+\subsection*{Related work}
+Algebraic geometry in Lean is built on Mathlib's theory of schemes~\cite{Schemes}.
+The present development deliberately avoids it: double points, their
+specializations and the Horace method are all expressed through linear algebra
+and multivariate polynomials, which is what made a complete formalization of a
+theorem of this size feasible with current library support. We are not aware of
+earlier formalizations of the Alexander--Hirschowitz theorem or of secant
+varieties.
+
+Large computer-assisted proofs have been formalized before, notably the four
+colour theorem in Coq~\cite{Gonthier} and the Kepler conjecture in HOL~Light and
+Isabelle~\cite{Flyspeck}; in both, the computations are carried out or checked
+inside the proof assistant. Our base cases follow the \emph{sceptical} approach to
+computer algebra of Harrison and Th\'ery~\cite{HarrisonThery}: an external system
+finds a certificate, and the proof assistant checks it without trusting the
+system. In Lean this approach has been used through a bridge to
+Mathematica~\cite{Lewis}, and Mathlib's \lean{polyrith} tactic obtains
+coefficients for \lean{linear\_combination} from SageMath. Macaulean~\cite{MacauleanICMS}
+provides such an interface to Macaulay2. What is new here is a certificate
+format for lower bounds on ranks, checked by evaluation in the kernel rather
+than by compiled code (\lean{decide +kernel}, not \lean{native\_decide}), and
+packaged for reuse.
+
 \subsection*{Outline}
 Section~\ref{sec:statement} sets up the statement and
 Section~\ref{sec:semicontinuity} the semicontinuity arguments.
@@ -804,10 +827,27 @@ K.~Chandler, \emph{A brief proof of a maximal rank theorem for generic double
 points in projective space}, Trans. Amer. Math. Soc. \textbf{353} (2001), no.~5,
 1907--1920.
 
+\bibitem{Gonthier}
+G.~Gonthier, \emph{Formal proof---the four-color theorem}, Notices Amer. Math.
+Soc. \textbf{55} (2008), no.~11, 1382--1393.
+
+\bibitem{Flyspeck}
+T.~Hales et al., \emph{A formal proof of the Kepler conjecture}, Forum Math. Pi
+\textbf{5} (2017), e2.
+
+\bibitem{HarrisonThery}
+J.~Harrison and L.~Th\'ery, \emph{A skeptic's approach to combining HOL and
+Maple}, J. Automat. Reason. \textbf{21} (1998), 279--294.
+
 \bibitem{Lean4}
 L.~de~Moura and S.~Ullrich, \emph{The Lean 4 theorem prover and programming
 language}, in: Automated Deduction -- CADE 28, Lecture Notes in Comput. Sci.
 \textbf{12699}, Springer, 2021, 625--635.
+
+\bibitem{Lewis}
+R.~Y. Lewis, \emph{An extensible ad hoc interface between Lean and
+Mathematica}, Electron. Proc. Theor. Comput. Sci. \textbf{262} (2017).
+\href{https://arxiv.org/abs/1712.09288}{arXiv:1712.09288}.
 
 \bibitem{M2}
 D.~R. Grayson and M.~E. Stillman, \emph{Macaulay2, a software system for
@@ -832,6 +872,11 @@ the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs
 A.~Della~Vecchia, M.~Joswig, and B.~Lorenz, \emph{A FAIR file format for
 mathematical software},
 \href{https://arxiv.org/abs/2309.00465}{arXiv:2309.00465}.
+
+\bibitem{Schemes}
+K.~Buzzard, C.~Hughes, K.~Lau, A.~Livingston, R.~Fern\'andez~Mir, and
+S.~Morrison, \emph{Schemes in Lean}, Exp. Math. \textbf{31} (2022), no.~2,
+355--363. \href{https://arxiv.org/abs/2101.02602}{arXiv:2101.02602}.
 
 \bibitem{Postinghel}
 E.~Postinghel, \emph{A new proof of the Alexander--Hirschowitz interpolation
