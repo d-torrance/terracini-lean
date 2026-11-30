@@ -134,17 +134,11 @@ dimension of the space of forms singular at the points
 defective at \emph{every} configuration of nonzero points, not only at general
 ones.
 
-The contribution of this paper is the formalization. The theorem and its proof
-are those of Alexander--Hirschowitz and Brambilla--Ottaviani, and we claim no
-new mathematical result. Two of the changes below were made to make the
-formalization feasible, but may be of independent interest. One is the
-linear-algebraic form of the differential Horace lemma (Lemma~\ref{lem:horace}),
-which needs no schemes or limits. The other is the rank certificate, a format
-for proving lower bounds on ranks in any proof assistant that can evaluate a
-small program in its kernel.
-
-The proof follows Brambilla and Ottaviani~\cite{BO08}, with the following
-changes.
+The contribution of this paper is the formalization: the theorem and its proof
+are those of Alexander--Hirschowitz and Brambilla--Ottaviani~\cite{BO08}, and we
+claim no new mathematical result. The proof follows Brambilla and Ottaviani with
+the following changes. The first two were made to make the formalization
+feasible, but may be of independent interest.
 \begin{enumerate}
   \item \emph{Everything is linear algebra.} A double point is a space of
   linear functionals (a tangent space of the Veronese cone), and its
@@ -181,12 +175,20 @@ computes certificates, a Lean client, and the verified checker---is part of
 Macaulean~\cite{MacauleanICMS, Macaulean}, the Lean--Macaulay2 interface, so that it can be
 used by other projects (Section~\ref{sec:certificates}).
 
-We are not aware of earlier formalizations of the Alexander--Hirschowitz theorem
-or of secant varieties. Section~\ref{sec:related} compares the development with
-formal algebraic geometry, which is built on schemes, and with other formalized
-computer-assisted proofs.
+\subsection*{What is trusted}
+The Lean kernel checks every step, including the base cases. What must be
+trusted is the kernel, together with the arbitrary-precision library (usually
+GMP) with which it computes on large numerals; the three standard axioms of
+Mathlib; and the statement of the theorem with the definitions it uses
+(Section~\ref{sec:definitions}). Macaulay2, the transfer of data between Lean and
+Macaulay2, and the program that writes the certificates are not trusted, and
+\lean{native\_decide} is not used (Section~\ref{sec:certificates}). The main
+limitations are that the linear-algebraic reformulation is tailored to double
+points, and that checking a certificate for a $k \times k$ minor costs $k^3$
+operations in the kernel (Section~\ref{sec:formalization}).
 
 \subsection*{Outline}
+Section~\ref{sec:related} discusses related work.
 Section~\ref{sec:statement} sets up the statement and
 Section~\ref{sec:semicontinuity} the semicontinuity arguments.
 Section~\ref{sec:exceptions} proves that the exceptions are defective.
@@ -194,8 +196,108 @@ Section~\ref{sec:horace} proves the differential Horace lemma and the inductive
 step for $d \ge 4$, and Section~\ref{sec:cubics} treats cubics.
 Section~\ref{sec:certificates} describes the rank certificates,
 Section~\ref{sec:terracini} Terracini's Lemma, and
-Section~\ref{sec:formalization} the formalization itself.
-Section~\ref{sec:related} discusses related work.
+Section~\ref{sec:formalization} the formalization itself, with its size and
+limitations.
+
+\section{Related work}\label{sec:related}
+
+\subsection*{Formal algebraic geometry}
+Algebraic geometry in Lean is built on Mathlib's theory of
+schemes~\cite{Schemes}, including the Proj construction and projective
+space~\cite{Zhang}; schemes have also been formalized in
+Isabelle/HOL~\cite{BordgPaulsonLi}. Closer in spirit to the present work is the
+formal proof of the group law on Weierstrass elliptic curves by Angdinata and
+Xu~\cite{AngdinataXu}, which also replaces geometric arguments by explicit
+algebra over arbitrary fields. Outside Mathlib, the Lean library of OpenAI's
+collection of model-generated manuscripts~\cite{OpenAIMath}, about $33$ million
+lines, contains substantial scheme-theoretic algebraic geometry, for instance
+around Hilbert schemes and abelian varieties. As far as we know, none of these
+formalizes secant varieties, interpolation by fat points or the
+Alexander--Hirschowitz theorem.
+
+\subsection*{Schemes versus linear algebra}
+The proofs of Alexander--Hirschowitz, Chandler and Brambilla--Ottaviani are
+written in the language of zero-dimensional schemes. A scheme-theoretic
+formalization would need, on top of Mathlib's schemes, fat points and their
+Hilbert functions, flat families of zero-dimensional subschemes of $\PP^n$ with
+the semicontinuity of $h^0$, the Castelnuovo exact sequence of trace and
+residual, and the curvilinear lemma that controls limits of double points onto a
+hyperplane. As far as we know, none of these is currently in Mathlib.
+Table~\ref{tab:dictionary} shows how each ingredient is replaced here, by
+finite-dimensional linear algebra and matrices of polynomials, which Mathlib
+supports well. The price is that the replacement is tailored to double points
+(Section~\ref{sec:formalization}).
+
+\begin{table}
+\centering
+\footnotesize
+\begin{tabular}{p{4.0cm}p{3.7cm}p{3.6cm}}
+\toprule
+Classical ingredient & Replacement here & Lean \\
+\midrule
+double point $2p$, ideal $\mathfrak{m}_p^2$ & tangent space $T_p$; forms singular at $p$ form its annihilator &
+\lean{veroneseTangent}, \lean{singularForms} \\
+Hilbert function of $2p_1 + \dots + 2p_r$ in degree $d$ & rank of the polynomial matrix $M(p)$ &
+\lean{finrank\_iSup\_eq\_rank\_veroneseTangentMatrix} \\
+general points: a nonempty Zariski-open subset of $(\PP^n)^r$ & off the zero locus of a nonzero polynomial &
+\lean{ForGeneralPoints} \\
+semicontinuity of $h^0$ in flat families & semicontinuity of the rank of a matrix of polynomials &
+\lean{HoldsGenerically.le\_rank} \\
+Castelnuovo exact sequence (trace on $H$, residual) & residual map $\rho$ and Grassmann's formula &
+\lean{ker\_resid}, \lean{horace\_step} \\
+limits of double points onto $H$; curvilinear lemma & span of vectors along polynomial paths (Lemma~\ref{lem:horace}) &
+\lean{differentialHorace} \\
+base cases verified by computer & kernel-checked rank certificates &
+\lean{RankCertificate.le\_rank\_of\_check} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{Classical ingredients of the proof and their linear-algebraic
+replacements.}
+\label{tab:dictionary}
+\end{table}
+
+\subsection*{Computations and certificates}
+Our base cases follow the \emph{sceptical} approach to computer algebra of
+Harrison and Th\'ery~\cite{HarrisonThery}: an external system finds a
+certificate, and the proof assistant checks it without trusting the system.
+Table~\ref{tab:computations} compares how some formalized computer-assisted
+proofs treat their computations. In Lean, the approach has been used through a
+bridge to Mathematica~\cite{Lewis}, and Macaulean~\cite{MacauleanICMS} provides
+such an interface to Macaulay2. Ranks of explicit matrices can also be computed
+by a verified algorithm inside a proof assistant~\cite{DenesMortbergSiles,
+CohenDenesMortberg, AransayDivason}; a certificate needs only a checker of about
+$50$ lines. Brambilla and Ottaviani verify the base cases of a related
+interpolation theorem by computing ranks modulo the prime $31991$, using that
+maximal rank modulo a prime implies maximal rank over $\mathbb{Q}$~\cite{BO11}; a
+rank certificate is a formal version of this argument. What is new here is a
+certificate format for lower bounds on ranks, checked by evaluation in the
+kernel rather than by compiled code (\lean{decide +kernel}, not
+\lean{native\_decide}), and packaged for reuse
+(Section~\ref{sec:certificates}). The Equational Theories Project~\cite{ETP} and
+the Lean library of~\cite{OpenAIMath}, which calls \lean{decide +kernel} more
+than $1.3$ million times and \lean{native\_decide} never, make the same choice at
+a larger scale.
+
+\begin{table}
+\centering
+\footnotesize
+\begin{tabular}{p{2.5cm}p{1.7cm}p{3.3cm}p{3.3cm}}
+\toprule
+Project & System & External computation & How it is checked \\
+\midrule
+Four colour theorem~\cite{Gonthier} & Coq & none & computation by reflection inside Coq \\
+Kepler conjecture~\cite{Flyspeck} & HOL Light, Isabelle & linear programs, among others~\cite{ObuaNipkow, SolovyevHales} & dual certificates checked by inference \\
+Sums of squares~\cite{HarrisonSOS} & HOL Light & semidefinite programming & certificate checked by inference \\
+SAT proofs~\cite{cakeLPR} & CakeML & SAT solver & proof checked by a verified checker \\
+Equational Theories~\cite{ETP} & Lean & search for finite counterexamples & \lean{decide} in the kernel \\
+This work & Lean & Macaulay2 (minor and its inverse mod $p$) & \lean{decide +kernel} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{How some formalized computer-assisted proofs handle their computations.}
+\label{tab:computations}
+\end{table}
 
 \section{The statement}\label{sec:statement}
 
@@ -231,42 +333,12 @@ $F_\chi = \sum_s \chi(e_s)\, x^s$ of degree $d$, and
 (\lean{eval\_formPoly}, \lean{dual\_veroneseDegDeriv}). So the annihilator of
 $T_p$ is the space of forms singular at $p$. This is the apolarity statement
 from the introduction. In the coordinates chosen here it is a direct
-computation, and it holds in every characteristic. For points
-$p_1, \dots, p_r$,
-\[
-  \dim (T_{p_1} + \dots + T_{p_r}) = N - \dim \{F : F \text{ is singular at }
-  p_1, \dots, p_r\}.
-\]
+computation, and it holds in every characteristic.
 
-\subsection{Defectivity}
-For a finite family of subspaces $S_1, \dots, S_r$ of a finite-dimensional
-vector space $E$, the \emph{expected dimension} of their span is
-$\min\{\dim E, \sum_i \dim S_i\}$, an upper bound for $\dim \sum_i S_i$. The
-family is \emph{defective} if the bound is strict (\lean{IsDefective}). For
-nonzero points the expected dimension of $T_{p_1} + \dots + T_{p_r}$ is
-$\min\{N, r(n+1)\}$, so non-defectivity of the tangent spaces is exactly the
-statement that the double points impose independent conditions.
-
-\subsection{General points}
-A property $P$ of $r$-tuples of points of $\kk^m$ holds \emph{for general
-points} (\lean{ForGeneralPoints}) if there is a nonzero polynomial $G$ in the
-$rm$ coordinates such that $P(p)$ holds whenever $G(p) \ne 0$. Since $\kk$ is
-infinite, the complement of a hypersurface is nonempty, so such a property holds
-somewhere, and two such properties hold simultaneously
-(\lean{ForGeneralPoints.and}).
-
-\begin{theorem}[Alexander--Hirschowitz]\label{thm:AH}
-Let $d \ge 1$. For general $p_1, \dots, p_r \in \kk^{n+1}$, the tangent spaces
-$T_{p_1}, \dots, T_{p_r}$ are defective if and only if $(n, d, r)$ is one of the
-exceptions listed in the introduction. Moreover, in the exceptional cases they
-are defective for every choice of nonzero points.
-\end{theorem}
-
-\subsection{Precise definitions and the classical statement}\label{sec:classical}
+\subsection{Definitions and the theorem}\label{sec:definitions}
 We collect the definitions used in the formal statement, with the names of the
-corresponding Lean declarations, and explain why Theorem~\ref{thm:AH} is the
-classical theorem. Let $r \ge 0$ and write $p = (p_1, \dots, p_r)$ with
-$p_k \in \kk^{n+1}$.
+corresponding Lean declarations. Let $r \ge 0$ and write $p = (p_1, \dots, p_r)$
+with $p_k \in \kk^{n+1}$.
 
 \begin{definition}\label{def:formal}
 \leavevmode
@@ -291,6 +363,26 @@ $p_k \in \kk^{n+1}$.
   $\dim(T_{p_1} + \dots + T_{p_k}) \ge \min\{N, k(n+1)\}$.
 \end{enumerate}
 \end{definition}
+
+Since $\kk$ is infinite, a property that holds for general points holds
+somewhere, and two such properties hold simultaneously; this is
+\lean{ForGeneralPoints.and}. For nonzero points the expected dimension of
+$T_{p_1} + \dots + T_{p_r}$ is $\min\{N, r(n+1)\}$.
+
+\begin{theorem}[Alexander--Hirschowitz]\label{thm:AH}
+Let $d \ge 1$. For general $p_1, \dots, p_r \in \kk^{n+1}$, the tangent spaces
+$T_{p_1}, \dots, T_{p_r}$ are defective if and only if $(n, d, r)$ is one of the
+exceptions listed in the introduction. Moreover, in the exceptional cases they
+are defective for every choice of nonzero points.
+\end{theorem}
+
+There is no restriction on $n$ and $r$. In particular, the theorem covers $r = 0$,
+where the span is zero and has the expected dimension, as well as $n = 0$ and
+$d = 1$, where no case is exceptional. For $d = 0$ the tangent spaces are zero,
+and the theorem says nothing.
+
+\subsection{The classical statement}\label{sec:classical}
+We explain why Theorem~\ref{thm:AH} is the classical theorem.
 
 \begin{proposition}[Tangent spaces and double points]\label{prop:interpolation}
 For all $p_1, \dots, p_r \in \kk^{n+1}$,
@@ -578,7 +670,14 @@ $H = \{x_0 = 0\}$. The \emph{residual map}
 \]
 is dual to multiplication by $x_0$, and its kernel is the \emph{trace part},
 spanned by the coordinates of monomials without $x_0$, which is the ambient
-space of $v_{e+1}(H)$ (\lean{ker\_resid}). On tangent vectors,
+space of $v_{e+1}(H)$ (\lean{ker\_resid}). In terms of forms, the dual of
+$\rho$ is the map $G \mapsto x_0 G$, from forms of degree $e$ to forms of degree
+$e + 1$. A space $W \subseteq A_{e+1}$ of conditions therefore splits into
+$W \cap \ker \rho$, the conditions that only see the restriction $F|_H$ (the
+\emph{trace}), and $\rho(W) \subseteq A_e$, the conditions on $G$ for forms
+$F = x_0 G$ that vanish on $H$ (the \emph{residual}), with
+$\dim W = \dim (W \cap \ker \rho) + \dim \rho(W)$. This is the
+linear-algebra form of the Castelnuovo exact sequence. On tangent vectors,
 \[
   \rho\bigl(dv_{e+1}(p)(w)\bigr) = w_0\, v_e(p) + p_0\, dv_e(p)(w)
 \]
@@ -608,10 +707,37 @@ $\mathrm{AH}_{n+1,d}(k-u-\varepsilon)$ imply $\mathrm{AH}_{n+1,d+2}(k)$
 (\lean{AHHolds.step}).
 \end{theorem}
 
-Here $u$ of the $k$ points are placed on $H$ (the trace, $\mathrm{AH}_{n,d+2}(u)$,
-moved onto $H$ by a linear change of coordinates, \lean{VeroneseLinear}), and
-$\varepsilon$ of the others are moved onto $H$ and off again by
-Lemma~\ref{lem:horace}. A version with inequalities in place of the exact
+To prove Theorem~\ref{thm:step} (\lean{AHHolds.horace}), apply
+\lean{horace\_step} in degree $d + 2$. Take $W$ spanned by the tangent spaces
+at $u$ points $\varphi_b$ of $H$, moved onto $H$ by a linear change of
+coordinates (\lean{VeroneseLinear}), and at $k - u - \varepsilon$ points
+$\sigma_i$ off $H$. Then move $\varepsilon$ further points $\gamma_i$ of $H$ off
+$H$. Since $\varphi_{b,0} = 0$, the formula for $\rho$ shows that $\rho$ sends
+$T_{\varphi_b}$ onto the line through $v_{d+1}(\varphi_b)$, and $T_{\sigma_i}$
+onto the tangent space at $\sigma_i$ in degree $d + 1$. The first term on the
+right of \lean{horace\_step} is at least $\dim \rho(W)$ plus the dimension of the
+trace, so $\dim \rho(W)$ cancels, and the span at the $k$ points has dimension at
+least that of the trace plus that of the residual.
+\begin{itemize}
+  \item The \emph{trace} consists of the tangent spaces of $v_{d+2}(H)$ at the
+  $u$ points, together with the $\varepsilon$ simple points
+  $v_{d+2}(\gamma_i)$. By $\mathrm{AH}_{n,d+2}(u)$ it has the expected dimension
+  $\min\{N_H, (n+1)u + \varepsilon\}$, where $N_H = \binom{n+d+2}{d+2}$.
+  \item The \emph{residual}, in degree $d + 1$, consists of the double points at
+  the $\sigma_i$, the parts $T^H_{\gamma_i}$ along $H$ of the double points at
+  the $\gamma_i$, and the $u$ simple points $v_{d+1}(\varphi_b)$. Moving
+  $\varepsilon$ of the $k - u$ points of $\mathrm{AH}_{n+1,d+1}(k-u)$ into $H$
+  loses at most one dimension for each of them. And since the $\sigma_i$ fill
+  $A_d$ one degree lower by $\mathrm{AH}_{n+1,d}(k-u-\varepsilon)$, the $u$
+  simple points add $u$ dimensions until $A_{d+1}$ is filled. So the residual
+  has dimension at least
+  $\min\{N_{d+1}, (k-u)(n+2) - \varepsilon + u\}$, where
+  $N_{d+1} = \binom{n+d+2}{d+1}$.
+\end{itemize}
+The exact count in Theorem~\ref{thm:step} makes the trace and the residual both
+subabundant or both superabundant. In either case the two bounds add up to the
+expected dimension for $k$ points, since
+$\binom{n+d+3}{d+2} = N_H + N_{d+1}$. A version with inequalities in place of the exact
 count (\lean{AHHolds.horace}, \cite[Theorem 4.1]{BO08}) is used for a few
 special cases.
 
@@ -706,15 +832,6 @@ $k - u - \varepsilon \ge n + 2$, outside the range $2 \le r \le n + 1$ of the
 quadric exceptions.
 \end{proof}
 
-For example, take $(n, d) = (9, 2)$: quartics in $\PP^{10}$. Then
-$N = \binom{14}{4} = 1001 = 91 \cdot 11$, so $k = 91$ is the only critical value,
-and $N_H = 715$, $x = 286$, $N_d = 66$, $M = 220$. The standard choice is
-$k(n+2) - x = 715 = 10 \cdot 71 + 5$, that is, $u = 71$ and $\varepsilon = 5$.
-Then $u + (n+1)\varepsilon = 121 \le M$, $u + \varepsilon = 76 \le 91$, and
-$(k - u - \varepsilon)(n+2) = 15 \cdot 11 = 165 \ge N_d$. The three inputs are
-$\mathrm{AH}_{9,4}(71)$, $\mathrm{AH}_{10,3}(20)$ and $\mathrm{AH}_{10,2}(15)$,
-and the last one is not a quadric exception because $15 \ge n + 2 = 11$.
-
 For $n \le 8$ and $d \le 8$, that is, $\PP^2, \dots, \PP^9$ in degrees
 $4, \dots, 10$, the same conclusions are checked by evaluation:
 \lean{stepOK\_box\_aux} verifies them by \lean{decide +kernel} for all
@@ -782,6 +899,10 @@ and $\lfloor (t+7)(t+6)/6 \rfloor$. Both satisfy
 \begin{equation}\label{eq:s}
   s(t + 3) = s(t) + (t + 8).
 \end{equation}
+Indeed $N(t)/(t+5) = (t+7)(t+6)/6$, and
+$(t+10)(t+9) - (t+7)(t+6) = 6(t+8)$, so
+$N(t+3)/(t+8) = N(t)/(t+5) + (t+8)$; rounding up or down commutes with adding an
+integer.
 For $b = 0, 1, 2$ let $U_b \subset \kk^{t+5}$ be the coordinate subspace where
 the coordinates $3b, 3b+1, 3b+2$ (block $b$) vanish, and let
 $\hat P_b = S^3 U_b \subseteq A_3$, the span of the coordinates of the monomials
@@ -830,27 +951,64 @@ Following the trace by a specialization gives, for $i = 0, 1, 2$,
 
 \subsection{The chains}
 For $s = s_2$ every statement is superabundant: the target is $A_{i,i}(t) \ge N(t)$,
-and then $m_2 + m_1 - N(t) = N(t+3)$ in~\eqref{eq:cubicstep}. The uniform case
-$A_{3,3}(t) \ge N(t)$ holds for all $t \ge 4$: only the nine points at the
-singletons $\{0\}, \{1\}, \{2\}$ contribute outside
-$\hat P_0 + \hat P_1 + \hat P_2$, and their tangent vectors fill the $27$
-monomials meeting all three blocks, which involve only the first nine
-coordinates (\lean{good\_three}, one certificate). Then~\eqref{eq:cubicstep}
-gives $A_{2,2}(t)$ for $t \ge 7$, then $A_{1,1}(t)$ for $t \ge 4$, then
-$A_{0,0}(t)$ for $t \ge 1$, each from three base cases
-$A_{i,i}(t)$ with $3i < t \le 3i + 3$ (\lean{super₂}, \lean{super₁}, \lean{super₀}).
-So $s_2(t)$ general points fill $A_3$, and so do more.
+and then $m_2 + m_1 - N(t) = N(t+3)$ in~\eqref{eq:cubicstep}.
+Table~\ref{tab:chains} lists the chains and the base cases they need. Since a
+step goes from level $t$ to level $t + 3$, each chain needs three consecutive
+base levels, one in each residue class modulo~$3$.
 
-For fewer points, if $t \not\equiv 1 \pmod 3$ then $t + 5$ divides $N(t)$, so
+\emph{The uniform case $A_{3,3}(t)$.} On three lattice spaces there are
+$\nabla^3 s = 0$ points at $\emptyset$, $\nabla^2 s = 3$ points at each singleton
+$\{b\}$, and further points at the locations with $|I| \ge 2$. The space
+$\hat P_0 + \hat P_1 + \hat P_2$ is spanned by the monomials that avoid some
+block. So $A_{3,3}(t) \ge N(t)$ says that the tangent vectors fill the remaining
+coordinates, those of the $27$ monomials $x_\alpha x_\beta x_\gamma$ with one
+variable in each block. A point at a location with $|I| \ge 2$ vanishes on two
+blocks, and each of these monomials has a variable in both, so its first
+derivatives vanish there: such points contribute nothing in these coordinates. A
+point $p$ at $\{b\}$ vanishes on block $b$, so the coordinate of $dv_3(p)(w)$ at
+such a monomial is the product of the two coordinates of $p$ outside block $b$
+times one coordinate of $w$ in block $b$. All of these lie among the first nine
+coordinates. Hence, for every $t \ge 4$ (so that $t + 5 \ge 9$),
+$A_{3,3}(t) \ge N(t)$ reduces to one $27 \times 81$ integer matrix: nine points,
+nine directions, $27$ monomials (\lean{good\_three}, certificate
+\lean{cubicB3}).
+
+\emph{Fewer points.} If $t \not\equiv 1 \pmod 3$, then $t + 5$ divides $N(t)$, so
 $s_1(t) = s_2(t)$ and the filling points have independent tangent spaces. If
-$t \equiv 1 \pmod 3$, the chain for $s = s_1$ has targets
-$A_{0,0}(t) \ge (t+5)\, s_1(t)$ and $A_{1,1}(t) \ge N(t) - 1$, with new base
-cases at $t = 1$ and $t = 4$ (\lean{sub₀}, \lean{sub₁}). The statements
-$A_{2,2}$ and $A_{3,3}$ are shared with the first chain. A certificate lists only
-some of the points of a configuration, which suffices because a lower bound for
-some of the points is a lower bound for all of them, and at levels $2$ and $3$
-the only point counts that depend on $s$ are at locations with $|I| \ge 2$,
-which the certificates do not use (\lean{cubic\_B₂}, \lean{cubic\_B₃}).
+$t \equiv 1 \pmod 3$, the chain for $s = s_1$ has the two subabundant targets in
+the last rows of Table~\ref{tab:chains}. The statements $A_{2,2}$ and $A_{3,3}$
+are shared with the first chain: a certificate lists only some of the points of
+a configuration, which suffices because a lower bound for some of the points is a
+lower bound for all of them. At levels $2$ and $3$, the only point counts that
+depend on $s$ are at locations with $|I| \ge 2$, and the certificates do not use
+those (\lean{cubic\_B₂}, \lean{cubic\_B₃}).
+
+\begin{table}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llllll}
+\toprule
+statement & levels & from~\eqref{eq:cubicstep} & base & certificates & Lean \\
+\midrule
+$A_{3,3}(t) \ge N(t)$ & $t \ge 4$ & --- & uniform & \lean{cubicB3} & \lean{good\_three} \\
+$A_{2,2}(t) \ge N(t)$ & $t \ge 7$ & $A_{2,2}(t-3)$, $A_{3,3}(t)$ & $7, 8, 9$ & \lean{cubicB2t7}--\lean{t9} & \lean{super₂} \\
+$A_{1,1}(t) \ge N(t)$ & $t \ge 4$ & $A_{1,1}(t-3)$, $A_{2,2}(t)$ & $4, 5, 6$ & \lean{cubicB1t4}--\lean{t6} & \lean{super₁} \\
+$A_{0,0}(t) \ge N(t)$ & $t \ge 1$ & $A_{0,0}(t-3)$, $A_{1,1}(t)$ & $1, 2, 3$ & \lean{cubicB0t1}--\lean{t3} & \lean{super₀} \\
+\midrule
+$A_{1,1}(t) \ge N(t) - 1$ & $t \equiv 1$, $t \ge 4$ & $A_{1,1}(t-3)$, $A_{2,2}(t)$ & $4$ & \lean{cubicB1t4Sub} & \lean{sub₁} \\
+$A_{0,0}(t) \ge (t+5)\, s_1(t)$ & $t \equiv 1$, $t \ge 1$ & $A_{0,0}(t-3)$, $A_{1,1}(t)$ & $1$ & \lean{cubicB0t1Sub} & \lean{sub₀} \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The chains of the cubic induction. The first four rows are for
+$s = s_2$, the last two for $s = s_1$ (levels $t \equiv 1 \pmod 3$). Each
+statement at level $t$ follows from the two in the third column
+by~\eqref{eq:cubicstep}, starting from the base levels, which are discharged by
+the certificates of Table~\ref{tab:certificates}. The cubics in $\PP^n$ with
+$n \le 4$ are separate certificates.}
+\label{tab:chains}
+\end{table}
 
 \subsection{An example: \texorpdfstring{$\PP^8$}{P8}}
 Let $n = 8$, so $t = 4$, $N(4) = \binom{11}{3} = 165$ and
@@ -958,94 +1116,75 @@ its meaning is fixed by the soundness theorem of step~5. What remains trusted is
 the following: the Lean kernel, including its arithmetic on literals (see the
 next paragraph); the axioms \lean{propext}, \lean{Classical.choice} and
 \lean{Quot.sound}; and the statement of the main theorem and the definitions it
-uses (Section~\ref{sec:classical}).
+uses (Section~\ref{sec:definitions}).
 
-\emph{GMP.} The kernel represents natural-number literals in binary, and it
-evaluates the basic operations on them with an arbitrary-precision library,
-usually GMP, instead of unfolding their definitions~\cite{LeanNat}. Without
-this, no certificate could be checked: the kernel cannot unfold \lean{Nat.mod}
-on numbers of this size. The bignum code really is exercised. The entries of
-$B$ and of $A[r, c] \bmod p$ are below $2^{31}$, so each product is below
-$2^{62}$, and a dot product of up to $166$ of them exceeds $2^{64}$. A bug in
-GMP, or in the kernel's code that hands literals to it, could therefore make
-the kernel accept a false check. We consider this risk small, for three
-reasons:
-\begin{itemize}
-  \item it is shared by every Lean proof that computes with numerals;
-  \item GMP is mature and very widely used, and since version~4.34 Lean requires
-  GMP~6.3.0 or newer, because earlier versions have corner-case bugs that could
-  make Lean unsound~\cite{Lean434};
-  \item the mutation test below runs the same arithmetic on inputs for which the
-  check must fail.
-\end{itemize}
+\emph{GMP.} The kernel evaluates the basic operations on natural-number
+literals with an arbitrary-precision library, usually GMP, instead of unfolding
+their definitions~\cite{LeanNat}; without this no certificate could be checked.
+The dot products here exceed $2^{64}$, so the multi-precision code is exercised,
+and a bug in GMP or in the kernel's interface to it could make the kernel accept
+a false check. We consider this risk small. It is shared by every Lean proof that
+computes with numerals; Lean has required GMP~6.3.0 or newer since version~4.34,
+because earlier versions have corner-case bugs~\cite{Lean434}; and the mutation
+test below runs the same arithmetic on checks that must fail.
 
-As a test of the checker, \lean{TerraciniLemmaTest.CertificateMutations} takes the
-genuine $20 \times 20$ certificate for cubics in $\PP^3$ and seven corruptions of it:
-an entry of the inverse changed by one, a changed coordinate of a point, a
-different prime modulus, two swapped columns, a larger claimed minor, an
-out-of-range row index, and the modulus $1$, for which every congruence would
-hold. The kernel proves that the genuine certificate passes and that each
-corruption fails, and this test is part of every build. We have not re-checked the
+As a test of the checker, \lean{TerraciniLemmaTest.CertificateMutations}
+proves, as part of every build, that the genuine $20 \times 20$ certificate for
+cubics in $\PP^3$ passes and that seven corruptions of it fail, among them a
+changed entry of the inverse, a changed point, swapped columns, an
+out-of-range index, and the modulus~$1$, for which every congruence would hold. We have not re-checked the
 development with an independent implementation of Lean's type theory.
 
 \subsection*{Cost}
 The kernel keeps every intermediate term of a declaration while checking it, so
 its memory grows with the size of the computation. Each certificate is therefore
 checked in chunks of rows of $B$, one declaration per chunk, and the chunks are
-combined by a lemma. The chunks are sized so that each takes at most about
-$1.5 \times 10^5$ multiply-adds. With that size, checking one certificate takes
-between $2.3$ and $3.9$~GB of memory, growing slowly with the size of the minor
-(Table~\ref{tab:certificates}). Without chunking, the memory would grow with the
-whole computation, $k^3$ multiply-adds for a $k \times k$ minor. Each cubic
-certificate file imports the previous one, so that the build system checks them
-one at a time. The certificate for $\mathrm{AH}_{5,4}(21)$ is independent of
-them and is checked alongside. The integer matrices are defined in a module that
+combined by a lemma. Each chunk takes at most about $1.5 \times 10^5$
+multiply-adds, out of $k^3$ for a $k \times k$ minor, and checking one
+certificate then takes $2.3$ to $3.9$~GB (Table~\ref{tab:certificates}). The
+cubic certificate files import one another, so that they are checked one at a
+time. The integer matrices are defined in a module that
 depends only on the checker, so the certificates are not checked again when the
 rest of the development changes.
 
-Checking all the certificates takes $1077$~s of processor time on the Linux
-machine of Table~\ref{tab:certificates}, about $1.5 \times 10^4$ multiply-adds
-per second. A clean build of the development
-(with Mathlib's precompiled files) takes $15$ minutes of wall-clock time there,
-since the certificates are checked essentially one after another. The largest
-single process is not a certificate but \lean{TerraciniLemma.CubicBaseCases},
-which relates the certificates to tangent spaces, at $5.7$~GB. With Lake's
-default parallelism, the resident memory of the concurrent Lean processes sums to
-at most about $13$~GB. Since these processes share the memory-mapped files of
-the libraries, the actual use is somewhat lower.
+Checking all the certificates takes $1077$~s, about $1.5 \times 10^4$
+multiply-adds per second, on a Linux machine with an Intel Core Ultra~9~285 and
+46~GB of memory. A clean build of the development (with Mathlib's precompiled
+files) takes $15$ minutes there. The largest single process is
+\lean{TerraciniLemma.CubicBaseCases}, at $5.7$~GB, and with Lake's default
+parallelism the resident memory of the concurrent processes sums to at most about
+$13$~GB, counting shared library files more than once.
 
 \begin{table}
 \centering
 \footnotesize
-\begin{tabular}{llrrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-& & & & \multicolumn{2}{c}{check (s)} & peak \\
-\cmidrule(lr){5-6}
-Base case & matrix & rank & chunks & M5 Pro & Linux & (GB) \\
+Base case & matrix & rank & chunks & check (s) & peak (GB) \\
 \midrule
-$A_{0,0}(1)$ & $56\times60$ & 56 & 2 & 8 & 9 & 2.3 \\
-$A_{0,0}(2)$ & $84\times84$ & 84 & 4 & 25 & 29 & 2.5 \\
-$A_{0,0}(3)$ & $120\times120$ & 120 & 12 & 84 & 98 & 2.9 \\
-$A_{1,1}(4)$ & $109\times171$ & 109 & 10 & 59 & 71 & 2.7 \\
-$A_{1,1}(5)$ & $136\times220$ & 136 & 17 & 126 & 147 & 3.2 \\
-$A_{1,1}(6)$ & $166\times286$ & 166 & 34 & 269 & 324 & 3.7 \\
-$A_{2,2}(7)$ & $90\times252$ & 90 & 5 & 31 & 37 & 2.6 \\
-$A_{2,2}(8)$ & $99\times299$ & 99 & 7 & 40 & 51 & 2.7 \\
-$A_{2,2}(9)$ & $108\times350$ & 108 & 9 & 57 & 67 & 2.7 \\
-$A_{3,3}$ & $27\times81$ & 27 & 1 & 1 & 2 & 0.8 \\
-subabundant, $t = 1$ & $56\times54$ & 54 & 2 & 7 & 8 & 2.4 \\
-subabundant, $t = 4$ & $109\times162$ & 108 & 9 & 54 & 66 & 2.7 \\
-cubics, $n \le 4$ (7 cases) & up to $35\times40$ & $\le 35$ & 1 & $\le 2$ & $\le 3$ & $\le 0.9$ \\
-$\mathrm{AH}_{5,4}(21)$ & $126\times126$ & 126 & 14 & 133 & 158 & 3.9 \\
+$A_{0,0}(1)$ & $56\times60$ & 56 & 2 & 9 & 2.3 \\
+$A_{0,0}(2)$ & $84\times84$ & 84 & 4 & 29 & 2.5 \\
+$A_{0,0}(3)$ & $120\times120$ & 120 & 12 & 98 & 2.9 \\
+$A_{1,1}(4)$ & $109\times171$ & 109 & 10 & 71 & 2.7 \\
+$A_{1,1}(5)$ & $136\times220$ & 136 & 17 & 147 & 3.2 \\
+$A_{1,1}(6)$ & $166\times286$ & 166 & 34 & 324 & 3.7 \\
+$A_{2,2}(7)$ & $90\times252$ & 90 & 5 & 37 & 2.6 \\
+$A_{2,2}(8)$ & $99\times299$ & 99 & 7 & 51 & 2.7 \\
+$A_{2,2}(9)$ & $108\times350$ & 108 & 9 & 67 & 2.7 \\
+$A_{3,3}$ & $27\times81$ & 27 & 1 & 2 & 0.8 \\
+subabundant, $t = 1$ & $56\times54$ & 54 & 2 & 8 & 2.4 \\
+subabundant, $t = 4$ & $109\times162$ & 108 & 9 & 66 & 2.7 \\
+cubics, $n \le 4$ (7 cases) & up to $35\times40$ & $\le 35$ & 1 & $\le 3$ & $\le 0.9$ \\
+$\mathrm{AH}_{5,4}(21)$ & $126\times126$ & 126 & 14 & 158 & 3.9 \\
 \midrule
-total & & & & & 1077 & 3.9 \\
+total &  &  &  & 1077 & 3.9 \\
 \bottomrule
 \end{tabular}
 \medskip
-\caption{The rank certificates: the number of chunks (declarations) the check is
-split into, the kernel checking time on an Apple M5 Pro and on a Linux machine
-(Intel Core Ultra~9~285, 46~GB), and the peak memory of the build step on the
-Linux machine, which includes about $0.8$~GB for Lake and Lean themselves.}
+\caption{The rank certificates: size of the matrix and of the certified minor,
+the number of chunks (declarations) the check is split into, and the kernel
+checking time and peak memory of each build step on the Linux machine of the
+text. The peak includes about $0.8$~GB for Lake and Lean themselves.}
 \label{tab:certificates}
 \end{table}
 
@@ -1053,44 +1192,27 @@ Linux machine, which includes about $0.8$~GB for Lake and Lean themselves.}
 \emph{What a certificate proves.} If $B \cdot A[r, c] \equiv I \pmod p$, then
 $\det A[r, c]$ is a unit modulo $p$. So it is a nonzero integer, and it is also
 nonzero modulo every prime $\ell$ dividing $p$. Hence $A$ has rank at least $k$
-over every field of characteristic zero, and also over every field of
-characteristic $\ell$ for each prime $\ell \mid p$. Macaulean proves both
-statements (\lean{RankCertificate.le\_rank\_of\_check} and
-\lean{RankCertificate.le\_rank\_of\_check\_of\_charP}). The modulus
-$2^{31} - 1$ used here is prime, so every certificate in
-Table~\ref{tab:certificates} also bounds the rank in characteristic $2^{31} - 1$.
-A certificate for another characteristic $\ell$ is obtained by asking for one
-modulo $\ell$, provided the rank does not drop there.
+over every field of characteristic zero, and over every field of characteristic
+$\ell$ for each prime $\ell \mid p$ (\lean{RankCertificate.le\_rank\_of\_check},
+\lean{RankCertificate.le\_rank\_of\_check\_of\_charP}). The modulus $2^{31} - 1$
+is prime, so each certificate here also bounds the rank in characteristic
+$2^{31} - 1$.
 
-\emph{Positive characteristic.} This does not make the Alexander--Hirschowitz
-theorem a statement in positive characteristic. The certificates would carry
-over, but the rest of the development assumes characteristic zero, and the
-statement itself changes. By Euler's formula, $dv_d(p)(p) = d\, v_d(p)$, so if the
-characteristic divides $d$, then $dv_d(p)$ is not injective and $\dim T_p < n+1$.
-For example, in characteristic $\ell$ the forms $x_0^\ell, \dots, x_n^\ell$ of
-degree $d = \ell$ have identically vanishing partial derivatives. They are
-therefore singular at every point, so $\dim S_\ell(p) \ge n + 1$ for every
-configuration, and the expected dimension is wrong whenever
-$\binom{n+\ell}{\ell} - r(n+1) < n + 1$. In characteristic $3$, for instance,
-two general double points of $\PP^1$ do not impose independent conditions on
-cubics. The two formulations of the theorem are equivalent only in
-characteristic zero. Brambilla and Ottaviani note that the secant-variety
-formulation still holds when $d > 2$ and the characteristic is greater than $d$,
-and that the case where the characteristic equals $d$ is open as far as they
-know~\cite[\S1]{BO08}. A characteristic-$\ell$ version of the
-formalization would have to identify the exceptional characteristics first.
+This does not give the Alexander--Hirschowitz theorem in positive
+characteristic: the rest of the development assumes characteristic zero, and
+the statement itself changes. In characteristic $\ell$ the forms
+$x_0^\ell, \dots, x_n^\ell$ have identically vanishing partial derivatives, so
+they are singular at every point; in characteristic $3$, for instance, two
+general double points of $\PP^1$ do not impose independent conditions on cubics.
+For the secant-variety formulation, which is equivalent only in characteristic
+zero, see~\cite[\S1]{BO08}.
 
-\emph{Limitations of the format.} A rank certificate proves lower bounds only.
-The upper bounds in this paper, which are the defectivity of the exceptions, are
-proved symbolically by explicit singular forms (Section~\ref{sec:exceptions}). An
-upper bound for an explicit matrix would need a different certificate, such as a
-basis of its kernel together with a check that it is independent. The entries
-must be integers. Rational entries can be cleared by scaling rows and columns,
-but configurations of points with algebraic, non-rational coordinates are not
-covered. And the certificates prove linear conditions only. Nonlinear conditions,
-such as ideal membership, need other certificates, for example the coefficients
-of a linear combination, which is the goal of Macaulean's
-tactics~\cite{MacauleanICMS}.
+\emph{Limitations of the format.} A rank certificate proves lower bounds only;
+the upper bounds in this paper, the defectivity of the exceptions, are proved
+symbolically (Section~\ref{sec:exceptions}). The entries must be integers
+(rational entries can be cleared by scaling), and only linear conditions are
+covered. Nonlinear conditions, such as ideal membership, need other
+certificates~\cite{MacauleanICMS}.
 
 \emph{Reuse.} The same pattern---an induction whose finitely many base cases are
 rank bounds for explicit matrices---occurs throughout the study of secant
@@ -1179,32 +1301,14 @@ $y^2 = x^3 + 1$, whose charts come from the implicit function theorem.
 
 \section{The formalization}\label{sec:formalization}
 
-The formalization uses Lean~4.35 and Mathlib~4.35. Table~\ref{tab:size} gives
-its size. The part used by the main theorem is its import closure; the rest is
-Terracini's Lemma, the local parametrizations of Section~\ref{sec:terracini}, and
-the worked examples. A clean build takes $15$ minutes
+The formalization uses Lean~4.35 and Mathlib~4.35. The part used by the main
+theorem, its import closure, has $6\,154$ lines of Lean, with $102$ definitions
+and $305$ theorems. The whole development, which also contains Terracini's Lemma,
+the local parametrizations of Section~\ref{sec:terracini} and worked examples,
+has $7\,915$ lines, $140$ definitions and $369$ theorems. The generated
+certificates add $2\,265$ lines in $153$ theorems, and the checker and its
+soundness proof in Macaulean $270$ lines. A clean build takes $15$ minutes
 (Section~\ref{sec:certificates}).
-
-\begin{table}
-\centering
-\footnotesize
-\begin{tabular}{lrrr}
-\toprule
-& lines & definitions & theorems \\
-\midrule
-used by \lean{alexanderHirschowitz} & 6\,154 & 102 & 305 \\
-all, apart from certificates & 7\,915 & 140 & 369 \\
-generated certificates & 2\,265 & & 153 \\
-Macaulean: checker and soundness & 270 & & \\
-\bottomrule
-\end{tabular}
-\medskip
-\caption{The size of the formalization. Lines include comments and
-documentation. Definitions count \lean{def}, \lean{abbrev} and
-\lean{structure} declarations. The theorems of the certificates are one per
-chunk, together with the lemmas that combine them.}
-\label{tab:size}
-\end{table}
 
 
 \lean{\#print axioms alexanderHirschowitz} reports only the standard axioms
@@ -1231,163 +1335,21 @@ Some design decisions:
   that the trusted base is the Lean kernel.
 \end{itemize}
 
-\section{Related work}\label{sec:related}
-
-\subsection*{Formal algebraic geometry}
-Algebraic geometry in Lean is built on Mathlib's theory of
-schemes~\cite{Schemes}. It includes the Proj construction and projective space as
-$\operatorname{Proj} \kk[x_0, \dots, x_n]$~\cite{Zhang}. Schemes have also been
-formalized in Isabelle/HOL~\cite{BordgPaulsonLi}. Closer in spirit to the present
-work is the formal proof of the group law on Weierstrass elliptic curves by
-Angdinata and Xu~\cite{AngdinataXu}, which also replaces geometric arguments by
-explicit algebra and also works over arbitrary fields. Outside Mathlib, the
-collection of model-generated manuscripts released by OpenAI~\cite{OpenAIMath}
-comes with a single Lean library of about $33$ million lines. By its own count,
-the library formalizes about $42\%$ of the collection's main results, and it
-contains substantial scheme-theoretic algebraic geometry, for instance around
-Hilbert schemes and abelian varieties. These developments lay foundations. As far as we know, there is no earlier formalization of secant
-varieties, of interpolation by fat points, or of the Alexander--Hirschowitz
-theorem. In particular, a search of the OpenAI library found nothing on secant
-varieties, Waring rank or interpolation.
-
-\subsection*{Schemes versus linear algebra}
-The proofs of Alexander--Hirschowitz, Chandler and Brambilla--Ottaviani are
-written in the language of zero-dimensional schemes. A scheme-theoretic
-formalization would need, on top of Mathlib's schemes, the following: fat points
-and their Hilbert functions; flat families of zero-dimensional subschemes of
-$\PP^n$ and the semicontinuity of $h^0$ in them; the Castelnuovo exact sequence of
-trace and residual; and the curvilinear lemma that controls limits of double
-points onto a hyperplane. As far as we know, none of these is currently in
-Mathlib. We have not checked whether the large libraries outside Mathlib, such
-as~\cite{OpenAIMath}, contain them. Table~\ref{tab:dictionary} shows how each ingredient is replaced here.
-Every replacement lives in finite-dimensional linear algebra and
-\lean{MvPolynomial}, where Mathlib is mature, and limits are replaced throughout
-by the rank of a matrix of polynomials.
-
-\begin{table}
-\centering
-\footnotesize
-\begin{tabular}{p{4.0cm}p{3.7cm}p{3.6cm}}
-\toprule
-Classical ingredient & Replacement here & Lean \\
-\midrule
-double point $2p$, ideal $\mathfrak{m}_p^2$ & tangent space $T_p$; forms singular at $p$ form its annihilator &
-\lean{veroneseTangent}, \lean{singularForms} \\
-Hilbert function of $2p_1 + \dots + 2p_r$ in degree $d$ & rank of the polynomial matrix $M(p)$ &
-\lean{finrank\_iSup\_eq\_rank\_veroneseTangentMatrix} \\
-general points: a nonempty Zariski-open subset of $(\PP^n)^r$ & off the zero locus of a nonzero polynomial &
-\lean{ForGeneralPoints} \\
-semicontinuity of $h^0$ in flat families & semicontinuity of the rank of a matrix of polynomials &
-\lean{HoldsGenerically.le\_rank} \\
-Castelnuovo exact sequence (trace on $H$, residual) & residual map $\rho$ and Grassmann's formula &
-\lean{ker\_resid}, \lean{horace\_step} \\
-limits of double points onto $H$; curvilinear lemma & span of vectors along polynomial paths (Lemma~\ref{lem:horace}) &
-\lean{differentialHorace} \\
-base cases verified by computer & kernel-checked rank certificates &
-\lean{RankCertificate.le\_rank\_of\_check} \\
-\bottomrule
-\end{tabular}
-\medskip
-\caption{Classical ingredients of the proof and their linear-algebraic
-replacements.}
-\label{tab:dictionary}
-\end{table}
-
-The replacement has a price: it is tailored to double points. Points of higher
-multiplicity correspond to osculating spaces, which need higher derivatives. The
-differential Horace method for them needs more than the first-order terms that
-Lemma~\ref{lem:horace} keeps, and we have not formalized that generalization.
-
-\subsection*{Verified linear algebra}
-Ranks of explicit matrices can also be computed inside a proof assistant by a
-verified algorithm. Examples are the refinement framework CoqEAL in
-Coq~\cite{DenesMortbergSiles, CohenDenesMortberg} and the Gauss--Jordan
-algorithm in Isabelle/HOL with code generation~\cite{AransayDivason}. A
-certificate turns this around: an untrusted program finds the minor and its
-inverse, and the proof assistant only checks a matrix product. Here this needs
-a checker of about $50$ lines of Lean with no dependencies, and no verified elimination
-algorithm.
-
-\subsection*{Computer-assisted proofs and certificates}
-Table~\ref{tab:computations} compares the treatment of computations in some
-formalized computer-assisted proofs. Our base cases follow the
-\emph{sceptical} approach to computer algebra of Harrison and
-Th\'ery~\cite{HarrisonThery}: an external system finds a certificate, and the
-proof assistant checks it without trusting the system. Other instances are
-Harrison's sums-of-squares certificates for nonlinear real
-inequalities~\cite{HarrisonSOS}, the dual certificates for the linear programs of
-the Kepler conjecture~\cite{ObuaNipkow, SolovyevHales}, and the unsatisfiability
-proofs that SAT solvers emit, which a verified checker such as
-cake\_lpr~\cite{cakeLPR} then checks. In Lean, the approach has been used through a
-bridge to Mathematica~\cite{Lewis}, and Macaulean~\cite{MacauleanICMS} provides
-such an interface to Macaulay2. Brambilla and Ottaviani's own proof of a
-related interpolation theorem verifies its base cases by computing ranks in
-Macaulay2 modulo the prime $31991$, and then uses the fact that a maximal rank
-modulo a prime implies maximal rank over $\mathbb{Q}$~\cite{BO11}. A rank
-certificate is a formal version of exactly this argument.
-
-What is new here is a certificate format for lower bounds on ranks, checked by
-evaluation in the kernel rather than by compiled code (\lean{decide +kernel},
-not \lean{native\_decide}), and packaged for reuse
-(Section~\ref{sec:certificates}). The Equational Theories
-Project~\cite{ETP} made the same choice to evaluate in the kernel at a much larger
-scale: it proved hundreds of thousands of facts about finite magmas by
-\lean{decide} and did not allow \lean{native\_decide}. So does the Lean
-library of the OpenAI collection~\cite{OpenAIMath}. In the version we
-examined, it calls \lean{decide +kernel} more than $1.3$ million times, many of
-them in files of certificates, and \lean{native\_decide} not at all.
-
-\begin{table}
-\centering
-\footnotesize
-\begin{tabular}{p{2.5cm}p{1.7cm}p{3.3cm}p{3.3cm}}
-\toprule
-Project & System & External computation & How it is checked \\
-\midrule
-Four colour theorem~\cite{Gonthier} & Coq & none & computation by reflection inside Coq \\
-Kepler conjecture~\cite{Flyspeck} & HOL Light, Isabelle & linear programs, among others~\cite{ObuaNipkow, SolovyevHales} & dual certificates checked by inference \\
-Sums of squares~\cite{HarrisonSOS} & HOL Light & semidefinite programming & certificate checked by inference \\
-SAT proofs~\cite{cakeLPR} & CakeML & SAT solver & proof checked by a verified checker \\
-Equational Theories~\cite{ETP} & Lean & search for finite counterexamples & \lean{decide} in the kernel \\
-This work & Lean & Macaulay2 (minor and its inverse mod $p$) & \lean{decide +kernel} \\
-\bottomrule
-\end{tabular}
-\medskip
-\caption{How some formalized computer-assisted proofs handle their computations.}
-\label{tab:computations}
-\end{table}
-
-The scale is much smaller than for the four colour theorem or the Kepler
-conjecture. The formal proof of the Kepler conjecture reports about $5000$
-processor-hours for its nonlinear inequalities and about $15$ hours for its
-$43\,078$ linear programs~\cite{Flyspeck}. The certificates here are checked in
-under half an hour on a single machine (Section~\ref{sec:certificates}). The constraint
-that mattered was the memory of the kernel, not time.
-
 \subsection*{Limitations and portability}
-The development depends on Mathlib for multivariate polynomials, matrices and
-their ranks, finite-dimensional linear algebra and Lagrange interpolation. It is
-pinned to one version of Mathlib, and keeping it working with newer versions
-takes maintenance. The mathematics needs no more than this, and no schemes,
-topology or limits. So the linear-algebraic proof should port to any system with
-a comparable library, such as Isabelle/HOL or the Mathematical Components
-library of Rocq. The certificates need a way to evaluate a short program on
-large integers with a trusted checker. Rocq can do this by computational
-reflection, as the four colour theorem does. Systems that check computations by
-inference, such as HOL Light, would need to verify the arithmetic by proof,
-which is much slower. The proof is classical, as is usual in Mathlib, and uses
-only the three standard axioms. The certificates are the only part that is
-computed.
-
-The approach also has limits of scale and of scope. The cost of checking a
-certificate grows as $k^3$ for a $k \times k$ minor. The kernel checks about
-$1.5 \times 10^4$ multiply-adds per second (Section~\ref{sec:certificates}), so a
-minor of size $1000$ would take most of a day. That is feasible, but it is no
-longer routine. As explained above, the linear-algebraic reformulation is
-tailored to double points. It applies whenever the relevant tangent spaces are
-spanned by explicit polynomial vectors, as for the other varieties listed in
-Section~\ref{sec:certificates}. But it does not by itself extend to fat points
-of higher multiplicity.
+The development is pinned to one version of Mathlib, on which it depends for
+multivariate polynomials, matrices and their ranks, and finite-dimensional
+linear algebra. It uses no schemes, topology or limits, so the proof should port
+to systems with comparable libraries, such as Isabelle/HOL or the Mathematical
+Components library of Rocq. The certificates need a kernel that can evaluate a
+short program on large integers: Rocq can do this by computational reflection,
+while systems that check computations by inference, such as HOL Light, would be
+much slower. The proof is classical and uses only the three standard axioms.
+Checking a certificate for a $k \times k$ minor costs $k^3$ multiply-adds, about
+$1.5 \times 10^4$ per second in the kernel (Section~\ref{sec:certificates}), so
+a minor of size $1000$ would take most of a day. Finally, the reformulation is
+tailored to double points. Points of higher multiplicity correspond to
+osculating spaces, and a differential Horace lemma for them needs more than the
+first-order terms that Lemma~\ref{lem:horace} keeps.
 
 \subsection*{Use of AI}
 This paper was written by Claude Opus~5.5 (Anthropic). The formalization was
