@@ -4,7 +4,7 @@ open Lake DSL
 package «terraciniLean»
 
 require MacauleanMathlib from git
-  "https://github.com/d-torrance/Macaulean" @ "1b205b6017eae89102133636eac9723f537ce7ab" /
+  "https://github.com/d-torrance/Macaulean" @ "942d864628b573f06dce0cb7d95df34833569650" /
     "MacauleanMathlib"
 
 require mathlib from git
