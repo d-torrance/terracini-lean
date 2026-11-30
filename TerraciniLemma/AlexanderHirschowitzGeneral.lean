@@ -303,6 +303,17 @@ theorem alexanderHirschowitz (n d r : ℕ) (hd : 1 ≤ d) :
   unfold IsDefective
   exact not_lt.mpr ((expectedDim_veroneseTangent_le p).trans hp)
 
+/-- **The Alexander–Hirschowitz theorem, interpolation form.** For `r` general points of
+`𝕜^{n+1}`, the double points impose independent conditions on forms of degree `d` — the forms
+singular at all of them have dimension `max(binom(n+d,d) - r(n+1), 0)` — if and only if
+`(n, d, r)` is not one of the exceptions. -/
+theorem alexanderHirschowitz_interpolation (n d r : ℕ) (hd : 1 ≤ d) :
+    ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
+      Module.finrank 𝕜 (singularForms n d p) = (n + d).choose d - r * (n + 1) ↔
+        ¬ IsAHException n d r) :=
+  ((alexanderHirschowitz n d r hd).and ForGeneralPoints.ne_zero).mono fun p ⟨h, hp⟩ => by
+    rw [← not_isDefective_iff_finrank_singularForms hd p hp, h]
+
 end Induction
 
 end AlexanderHirschowitzGeneral

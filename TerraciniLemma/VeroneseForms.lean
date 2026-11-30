@@ -4,6 +4,7 @@ public import TerraciniLemma.VeroneseDegree
 public import Mathlib.Algebra.MvPolynomial.Funext
 public import Mathlib.Algebra.CharZero.Infinite
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+public import Mathlib.LinearAlgebra.Dual.Lemmas
 
 /-!
 # Forms on the Veronese cone, and the singular-form bound
@@ -31,7 +32,13 @@ The file also provides:
   `𝕜^{n+1} → 𝕜` of the shape `χ ∘ v_d`, closed under products (`mul_mem_veroneseForms`) and
   containing all linear forms (`linearMap_mem_veroneseForms`);
 * `veroneseFormOf_injective` — the Veronese variety is nondegenerate: a functional vanishing on
-  the image of `v_d` is zero (equivalently, a nonzero form is a nonzero function).
+  the image of `v_d` is zero (equivalently, a nonzero form is a nonzero function);
+* §D — double points: the forms singular at the points (`singularForms`) are the annihilator
+  of the span of the tangent spaces, so
+  `dim (T_{p₁} + ⋯ + T_{pᵣ}) + dim {forms singular at p₁, …, pᵣ} = binom(n+d,d)`
+  (`finrank_iSup_veroneseTangent_add_finrank_singularForms`), and the tangent spaces at nonzero
+  points are non-defective iff the double points impose independent conditions on forms of degree
+  `d` (`not_isDefective_iff_finrank_singularForms`).
 -/
 
 @[expose] public section
@@ -269,5 +276,85 @@ theorem isDefective_of_singular {n d r : ℕ} (hd : 1 ≤ d) (p : Fin r → Fin 
     (hsing : ∀ k j, eval (p k) (pderiv j P) = 0) :
     IsDefective (fun k => veroneseTangent n d (p k)) :=
   isDefective_of_finrank_le hd p hp hN (finrank_iSup_veroneseTangent_le_of_singular p hP hP0 hsing)
+
+/-! ### §D — Double points
+
+A form of degree `d` vanishes doubly at `p` (is singular at `p`) when all its partial derivatives
+vanish at `p`. By the chain rule for forms (`dual_veroneseDegDeriv`), these are exactly the
+functionals killing the tangent space at `v_d(p)`. -/
+
+omit [CharZero 𝕜] in
+/-- `∂(formPoly χ)/∂xⱼ (x) = χ(dv_d(x)(eⱼ))`. -/
+theorem eval_pderiv_formPoly {n d : ℕ} (χ : Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜))
+    (x : Fin (n + 1) → 𝕜) (j : Fin (n + 1)) :
+    eval x (pderiv j (formPoly χ)) = χ (veroneseDegDeriv n d x (Pi.single j 1)) := by
+  classical
+  rw [dual_veroneseDegDeriv, polyDeriv_apply, Finset.sum_eq_single j (fun i _ hi => by simp [hi])
+    (by simp), Pi.single_eq_same, mul_one]
+
+omit [CharZero 𝕜] in
+/-- The forms of degree `d` singular at every point `p k`: the forms through the double points
+`2p₁, …, 2pᵣ`, as functionals `χ` with polynomial `formPoly χ`. -/
+def singularForms (n d : ℕ) {r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜) :
+    Submodule 𝕜 (Module.Dual 𝕜 (Sym (Fin (n + 1)) d → 𝕜)) where
+  carrier := {χ | ∀ k j, eval (p k) (pderiv j (formPoly χ)) = 0}
+  add_mem' {χ ψ} hχ hψ k j := by
+    simp only [Set.mem_ofPred_eq, eval_pderiv_formPoly, LinearMap.add_apply] at *
+    rw [hχ k j, hψ k j, add_zero]
+  zero_mem' k j := by simp [eval_pderiv_formPoly]
+  smul_mem' c χ hχ k j := by
+    simp only [Set.mem_ofPred_eq, eval_pderiv_formPoly, LinearMap.smul_apply, smul_eq_mul] at *
+    rw [hχ k j, mul_zero]
+
+omit [CharZero 𝕜] in
+/-- **The forms singular at the points are the annihilator of the tangent spaces.** -/
+theorem singularForms_eq_dualAnnihilator {n d r : ℕ} (p : Fin r → Fin (n + 1) → 𝕜) :
+    singularForms n d p = (⨆ k, veroneseTangent n d (p k)).dualAnnihilator := by
+  classical
+  ext χ
+  have hle : ∀ k, (∀ j, eval (p k) (pderiv j (formPoly χ)) = 0) ↔
+      veroneseTangent n d (p k) ≤ LinearMap.ker χ := fun k => by
+    simp only [eval_pderiv_formPoly]
+    rw [veroneseTangent, LinearMap.range_le_ker_iff]
+    constructor
+    · intro h
+      refine LinearMap.pi_ext fun j c => ?_
+      rw [show (Pi.single j c : Fin (n + 1) → 𝕜) = c • Pi.single j 1 by
+          funext i; by_cases h : i = j <;> simp [h], map_smul,
+        LinearMap.comp_apply, map_smul, h j]
+      simp
+    · intro h j
+      exact LinearMap.congr_fun h (Pi.single j 1)
+  rw [Submodule.mem_dualAnnihilator]
+  show (∀ k j, _) ↔ _
+  simp only [hle]
+  rw [← iSup_le_iff]
+  exact ⟨fun h w hw => h hw, fun h w hw => h w hw⟩
+
+omit [CharZero 𝕜] in
+/-- **Tangent spaces and double points.** The span of the tangent spaces at the `v_d(p k)` and
+the space of forms of degree `d` singular at all the `p k` have complementary dimensions. -/
+theorem finrank_iSup_veroneseTangent_add_finrank_singularForms {n d r : ℕ}
+    (p : Fin r → Fin (n + 1) → 𝕜) :
+    Module.finrank 𝕜 (⨆ k, veroneseTangent n d (p k) : Submodule 𝕜 _)
+      + Module.finrank 𝕜 (singularForms n d p) = (n + d).choose d := by
+  rw [singularForms_eq_dualAnnihilator, Subspace.finrank_add_finrank_dualAnnihilator_eq,
+    finrank_ambient_veroneseDeg]
+
+/-- **Non-defectivity is interpolation.** At nonzero points, the tangent spaces to the cone over
+`v_d(ℙⁿ)` are non-defective if and only if the double points impose independent conditions on
+forms of degree `d`: the forms singular at all of them have the expected dimension
+`max(binom(n+d,d) - r(n+1), 0)` (truncated subtraction). -/
+theorem not_isDefective_iff_finrank_singularForms {n d r : ℕ} (hd : 1 ≤ d)
+    (p : Fin r → Fin (n + 1) → 𝕜) (hp : ∀ k, p k ≠ 0) :
+    ¬ IsDefective (fun k => veroneseTangent n d (p k)) ↔
+      Module.finrank 𝕜 (singularForms n d p) = (n + d).choose d - r * (n + 1) := by
+  have h := finrank_iSup_veroneseTangent_add_finrank_singularForms (𝕜 := 𝕜) (d := d) p
+  have hle := finrank_iSup_le_expectedDim (fun k => veroneseTangent (𝕜 := 𝕜) n d (p k))
+  unfold IsDefective
+  rw [expectedDim_veroneseTangent hd p hp] at hle ⊢
+  generalize Module.finrank 𝕜 (⨆ k, veroneseTangent n d (p k) : Submodule 𝕜 _) = T at h hle ⊢
+  generalize r * (n + 1) = M at hle ⊢
+  omega
 
 end VeroneseForms

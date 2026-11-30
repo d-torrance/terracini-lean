@@ -47,6 +47,13 @@ and in the exceptions the span is smaller.
   of `𝕜^m` off the zero locus of some nonzero polynomial in their coordinates
   (`TerraciniLemma.Semicontinuity`).
 
+The forms of degree `d` singular at the points (`singularForms`) are the
+annihilator of this span, so the two dimensions add up to `binom(n+d, d)`
+(`finrank_iSup_veroneseTangent_add_finrank_singularForms`), and
+`alexanderHirschowitz_interpolation` states the theorem in its original form:
+for general points, the forms singular at all of them have dimension
+`max(binom(n+d, d) - r(n+1), 0)` unless `(n, d, r)` is an exception.
+
 By Terracini's Lemma, this span is the tangent space to the secant variety
 `σ_r(v_d(ℙⁿ))` at a general point. So the theorem says that `σ_r(v_d(ℙⁿ))` has
 the expected dimension exactly outside the exceptions. Equivalently, `r` general

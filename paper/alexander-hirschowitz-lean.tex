@@ -116,7 +116,10 @@ spaces has less than the expected dimension, \lean{ForGeneralPoints} says that
 a property holds off the zero locus of a nonzero polynomial in the coordinates
 of the points, and \lean{IsAHException} is the list of exceptions above.
 Section~\ref{sec:statement} explains these definitions and why the statement
-is the Alexander--Hirschowitz theorem. The exceptions are moreover proved to be
+is the Alexander--Hirschowitz theorem; the formalization also proves the
+statement in its original interpolation form, as a statement about the
+dimension of the space of forms singular at the points
+(Corollary~\ref{cor:interpolation}). The exceptions are moreover proved to be
 defective at \emph{every} configuration of nonzero points, not only at general
 ones.
 
@@ -230,6 +233,105 @@ $T_{p_1}, \dots, T_{p_r}$ are defective if and only if $(n, d, r)$ is one of the
 exceptions listed in the introduction. Moreover, in the exceptional cases they
 are defective for every choice of nonzero points.
 \end{theorem}
+
+\subsection{Precise definitions and the classical statement}\label{sec:classical}
+We collect the definitions used in the formal statement, with the names of the
+corresponding Lean declarations, and explain why Theorem~\ref{thm:AH} is the
+classical theorem. Let $r \ge 0$ and write $p = (p_1, \dots, p_r)$ with
+$p_k \in \kk^{n+1}$.
+
+\begin{definition}\label{def:formal}
+\leavevmode
+\begin{enumerate}
+  \item (\lean{ForGeneralPoints r m P}) A property $P$ of $r$-tuples in $\kk^m$
+  holds for general points if there is a polynomial
+  $G \in \kk[x_{k,i} : 1 \le k \le r,\ 0 \le i < m]$ with $G \ne 0$ such that
+  $P(p)$ holds for every $p$ with $G(p) \ne 0$.
+  \item (\lean{expectedDim}, \lean{IsDefective}) For subspaces $S_1, \dots, S_r$
+  of a finite-dimensional space $E$, the expected dimension of their span is
+  $e(S) = \min\{\dim E, \sum_k \dim S_k\}$, and the family is defective if
+  $\dim(S_1 + \dots + S_r) < e(S)$. Always
+  $\dim(S_1 + \dots + S_r) \le e(S)$ (\lean{finrank\_iSup\_le\_expectedDim}).
+  \item (\lean{singularForms}) $S_d(p)$ is the space of forms $F$ of degree $d$
+  with $\partial F / \partial x_j (p_k) = 0$ for all $j$ and $k$: the forms
+  through the double points $2p_1, \dots, 2p_r$. In the formalization a form is
+  a functional $\chi$ on $A_d$, with polynomial $F_\chi = \sum_s \chi(e_s) x^s$;
+  since the monomials $x^s$ are a basis of the forms of degree $d$, this is a
+  linear isomorphism.
+  \item (\lean{AHHolds}) $\mathrm{AH}_{n,d}(k)$ holds if there are
+  $p_1, \dots, p_k \in \kk^{n+1}$ with
+  $\dim(T_{p_1} + \dots + T_{p_k}) \ge \min\{N, k(n+1)\}$.
+\end{enumerate}
+\end{definition}
+
+\begin{proposition}[Tangent spaces and double points]\label{prop:interpolation}
+For all $p_1, \dots, p_r \in \kk^{n+1}$,
+\[
+  \dim (T_{p_1} + \dots + T_{p_r}) + \dim S_d(p) = N.
+\]
+If moreover the $p_k$ are nonzero, the tangent spaces are non-defective if and
+only if $\dim S_d(p) = \max\{N - r(n+1), 0\}$, that is, if and only if the double
+points impose independent conditions on forms of degree $d$.
+\end{proposition}
+
+\begin{proof}
+By~\eqref{eq:duality} applied to $w = e_j$, a functional $\chi$ kills $T_{p_k}$
+if and only if every $\partial F_\chi / \partial x_j$ vanishes at $p_k$
+(\lean{eval\_pderiv\_formPoly}). So $S_d(p)$ is the annihilator of
+$T_{p_1} + \dots + T_{p_r}$ in the dual of $A_d$
+(\lean{singularForms\_eq\_dualAnnihilator}), and the dimension formula is the
+dimension of an annihilator
+(\lean{finrank\_iSup\_veroneseTangent\_add\_finrank\_singularForms}). For nonzero
+points the expected dimension is $\min\{N, r(n+1)\}$, and since the span never
+exceeds it, non-defectivity is
+$\dim S_d(p) = N - \min\{N, r(n+1)\}$
+(\lean{not\_isDefective\_iff\_finrank\_singularForms}).
+\end{proof}
+
+Combining Proposition~\ref{prop:interpolation} with Theorem~\ref{thm:AH}, and
+with the fact that general points are nonzero, gives the theorem in its
+original form, which is also formalized:
+
+\begin{corollary}[\lean{alexanderHirschowitz\_interpolation}]\label{cor:interpolation}
+Let $d \ge 1$. For general $p_1, \dots, p_r \in \kk^{n+1}$,
+$\dim S_d(p) = \max\{N - r(n+1), 0\}$ if and only if $(n, d, r)$ is not an
+exception.
+\end{corollary}
+
+The remaining differences from the classical formulation are matters of
+convention, which we treat in prose.
+
+\begin{remark}[Coordinates]
+The classical Veronese map is
+$\nu_d(p) = \bigl(\tbinom{d}{s} p^s\bigr)_s = D\, v_d(p)$, where $D$ is the
+diagonal matrix of multinomial coefficients, which are nonzero in characteristic
+zero. Then $d\nu_d(p) = D\, dv_d(p)$, so the classical tangent spaces are the
+$D(T_p)$, and $D$ preserves dimensions of spans and hence defectivity.
+Corollary~\ref{cor:interpolation} does not involve coordinates on $A_d$ at all.
+\end{remark}
+
+\begin{remark}[Points of $\PP^n$]
+For $\lambda \ne 0$ we have $dv_d(\lambda p) = \lambda^{d-1} dv_d(p)$, so
+$T_{\lambda p} = T_p$, and likewise $S_d$ is unchanged when a point is rescaled.
+All the properties in Theorem~\ref{thm:AH} and Corollary~\ref{cor:interpolation}
+therefore depend only on the points $[p_k] \in \PP^n$.
+\end{remark}
+
+\begin{remark}[General points]
+Classically, a property of $r$-tuples of points of $\PP^n$ holds for general
+points if it holds on a nonempty Zariski-open subset of $(\PP^n)^r$; such a set
+contains one of the form $\{H \ne 0\}$ with $H$ a nonzero multihomogeneous
+polynomial, so the classical notion implies Definition~\ref{def:formal}(1).
+Conversely, let $P$ be invariant under rescaling each point, and suppose $P$
+holds off the zero locus of $G \ne 0$. Write $G = \sum_\alpha G_\alpha$ as a sum
+of multihomogeneous components. If $P(p)$ fails, then $P(\lambda \cdot p)$ fails
+for every $\lambda \in (\kk^\times)^r$, so
+$G(\lambda \cdot p) = \sum_\alpha \lambda^\alpha G_\alpha(p) = 0$ for all such
+$\lambda$; since $\kk$ is infinite, every $G_\alpha(p) = 0$. Hence $P$ holds off
+the zero locus of any nonzero component $G_\alpha$, which is a nonempty open
+subset of $(\PP^n)^r$. So for the properties in Theorem~\ref{thm:AH} the two
+notions of ``general'' agree. (This remark is not formalized.)
+\end{remark}
 
 \section{Semicontinuity}\label{sec:semicontinuity}
 
