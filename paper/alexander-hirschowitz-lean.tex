@@ -1,0 +1,672 @@
+\documentclass[11pt]{amsart}
+
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{newunicodechar}
+
+% Unicode used in the Lean listings
+\newunicodechar{𝕜}{\ensuremath{\Bbbk}}
+\newunicodechar{ℕ}{\ensuremath{\mathbb{N}}}
+\newunicodechar{ℤ}{\ensuremath{\mathbb{Z}}}
+\newunicodechar{→}{\ensuremath{\to}}
+\newunicodechar{↔}{\ensuremath{\leftrightarrow}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{∀}{\ensuremath{\forall}}
+\newunicodechar{∃}{\ensuremath{\exists}}
+\newunicodechar{≠}{\ensuremath{\neq}}
+\newunicodechar{⨆}{\ensuremath{\bigvee}}
+\newunicodechar{ᵢ}{\ensuremath{_i}}
+\newunicodechar{₁}{\ensuremath{_1}}
+
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\kk}{\Bbbk}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\lean}[1]{\texttt{#1}}
+\DeclareMathOperator{\Sym}{Sym}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\im}{im}
+
+\emergencystretch=3em
+
+\begin{document}
+
+\title{A formal proof of the Alexander--Hirschowitz theorem}
+
+\author{Doug Torrance}
+% TODO: address and email
+\address{}
+\email{}
+
+\subjclass[2020]{14N07, 14Q15, 68V15, 68V20}
+\keywords{Alexander--Hirschowitz theorem, secant varieties, Veronese varieties,
+interpolation, formal verification, Lean, Mathlib, Macaulay2}
+
+\begin{abstract}
+We describe a complete formalization, in the Lean~4 proof assistant and its
+mathematical library Mathlib, of the Alexander--Hirschowitz theorem: over any
+field of characteristic zero, $r$ general double points of $\PP^n$ impose
+independent conditions on forms of degree $d$, except in the classically known
+cases. Equivalently, the secant varieties of the Veronese varieties have the
+expected dimension except in those cases. The proof follows Brambilla and
+Ottaviani. Two features make it suitable for formalization. The differential
+Horace lemma is stated and proved as a statement about spans of vectors moving
+along polynomial paths, so no schemes, limits or curvilinear lemmas are
+needed. The finitely many base cases are proved by rank certificates that are
+computed by Macaulay2, through the Lean--Macaulay2 interface Macaulean, and
+checked by the Lean kernel, so that neither Macaulay2 nor its output is trusted.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Let $\kk$ be a field, let $n \ge 0$ and $d \ge 1$, and let $p_1, \dots, p_r$ be
+points of $\PP^n$. The \emph{double point} at $p$ imposes $n + 1$ linear
+conditions on forms of degree $d$: the form and its first partial derivatives
+vanish at $p$. So one expects the forms of degree $d$ singular at $r$ general
+points to form a space of dimension
+\[
+  \max\Bigl\{\binom{n+d}{d} - r(n+1),\ 0\Bigr\}.
+\]
+The theorem of Alexander and Hirschowitz~\cite{AH95} says that this holds
+whenever $\kk$ has characteristic zero, except in the following cases:
+\begin{itemize}
+  \item $d = 2$ and $2 \le r \le n$;
+  \item $(n, d, r) = (2, 4, 5), (3, 4, 9), (4, 4, 14)$;
+  \item $(n, d, r) = (4, 3, 7)$.
+\end{itemize}
+By Terracini's Lemma~\cite{Terracini}, the theorem is equivalent to the
+classification of the defective secant varieties $\sigma_r(v_d(\PP^n))$ of the
+Veronese varieties, and so to the generic rank of symmetric tensors, the
+generic Waring rank. The original proof is long and intricate. It was
+simplified by Chandler~\cite{Chandler}, and Brambilla and
+Ottaviani~\cite{BO08} gave a self-contained account. Postinghel~\cite{Postinghel}
+gave a proof by degenerations.
+
+This paper describes a formalization of the theorem in Lean~4~\cite{Lean4}
+using Mathlib~\cite{Mathlib}. The source code is available at
+\url{https://github.com/d-torrance/terracini-lean}. The main theorem reads
+as follows.
+
+\begin{verbatim}
+theorem alexanderHirschowitz {𝕜 : Type*} [Field 𝕜] [CharZero 𝕜]
+    (n d r : ℕ) (hd : 1 ≤ d) :
+    ForGeneralPoints (𝕜 := 𝕜) r (n + 1) (fun p =>
+      IsDefective (fun k => veroneseTangent n d (p k)) ↔
+        IsAHException n d r)
+\end{verbatim}
+
+Here \lean{veroneseTangent n d p} is the tangent space to the cone over
+$v_d(\PP^n)$ at $v_d(p)$, \lean{IsDefective} says that the span of the tangent
+spaces has less than the expected dimension, \lean{ForGeneralPoints} says that
+a property holds off the zero locus of a nonzero polynomial in the coordinates
+of the points, and \lean{IsAHException} is the list of exceptions above.
+Section~\ref{sec:statement} explains these definitions and why the statement
+is the Alexander--Hirschowitz theorem. The exceptions are moreover proved to be
+defective at \emph{every} configuration of nonzero points, not only at general
+ones.
+
+The proof follows Brambilla and Ottaviani~\cite{BO08}, with the following
+changes.
+\begin{enumerate}
+  \item \emph{Everything is linear algebra.} A double point is a space of
+  linear functionals (a tangent space of the Veronese cone), and its
+  specializations are handled by the semicontinuity of the rank of a matrix of
+  polynomials. In particular, the differential Horace lemma
+  (Section~\ref{sec:horace}) is a statement about the span of vectors moving
+  along polynomial paths: the limit of the span contains the limits of the
+  vectors and the first-order terms of their relations. This replaces the
+  curvilinear schemes and their limits in Chandler's and Brambilla--Ottaviani's
+  versions of the method.
+  \item \emph{Base cases by certificates.} The induction needs finitely many
+  base cases, which Brambilla and Ottaviani verify by computer. Here each base
+  case is a lower bound on the rank of an explicit integer matrix of size up
+  to $166 \times 286$. Macaulay2~\cite{M2} computes a \emph{rank
+  certificate}---a nonsingular square minor together with its inverse modulo a
+  prime---and the Lean kernel checks it. Neither Macaulay2 nor its output is
+  trusted.
+  \item \emph{Cubics} are proved by the three-level induction of Brambilla and
+  Ottaviani in the linear-algebra form of Torrance and
+  Vannieuwenhoven~\cite{TV21}, with base cases again certified.
+\end{enumerate}
+
+The theorem holds over every field of characteristic zero. Tangent spaces are
+defined from formal partial derivatives, and no topology is used. Over a
+nontrivially normed field such as $\mathbb{R}$ or $\mathbb{C}$ the same tangent
+spaces are those of a smooth local parametrization, and the formalization
+contains a version of Terracini's Lemma for such parametrizations
+(Section~\ref{sec:terracini}). The Alexander--Hirschowitz theorem itself is
+stated about spans of tangent spaces, which is the interpolation statement, and
+does not depend on it.
+
+The certificate machinery---serialization of matrices, a Macaulay2 method that
+computes certificates, a Lean client, and the verified checker---is part of
+Macaulean~\cite{MacauleanICMS, Macaulean}, the Lean--Macaulay2 interface, so that it can be
+used by other projects (Section~\ref{sec:certificates}).
+
+\subsection*{Outline}
+Section~\ref{sec:statement} sets up the statement and
+Section~\ref{sec:semicontinuity} the semicontinuity arguments.
+Section~\ref{sec:exceptions} proves that the exceptions are defective.
+Section~\ref{sec:horace} proves the differential Horace lemma and the inductive
+step for $d \ge 4$, and Section~\ref{sec:cubics} treats cubics.
+Section~\ref{sec:certificates} describes the rank certificates,
+Section~\ref{sec:terracini} Terracini's Lemma, and
+Section~\ref{sec:formalization} the formalization itself.
+
+\section{The statement}\label{sec:statement}
+
+Throughout, $\kk$ is a field of characteristic zero, $V = \kk^{n+1}$, and
+$N = \binom{n+d}{d}$.
+
+\subsection{The Veronese cone}
+Index the monomials of degree $d$ in $x_0, \dots, x_n$ by the multisets
+$s \in \Sym_d(\{0, \dots, n\})$, and write $x^s = \prod_{i \in s} x_i$. The
+ambient space is $A_d = \kk^{\Sym_d}$, of dimension $N$, and the cone over the
+Veronese variety is the image of
+\[
+  v_d \colon V \to A_d, \qquad v_d(p) = (p^s)_s.
+\]
+(The usual Veronese map has multinomial coefficients in its coordinates; this
+diagonal change of coordinates does not affect any statement below.) Its
+differential at $p$ is the linear map
+\[
+  dv_d(p) \colon V \to A_d, \qquad dv_d(p)(w)_s = \sum_{j=0}^n
+  \frac{\partial x^s}{\partial x_j}(p)\, w_j,
+\]
+computed from the formal partial derivatives, and the tangent space at $v_d(p)$
+is $T_p = \im dv_d(p)$ (\lean{veroneseTangent}). If $p \ne 0$, then $dv_d(p)$ is
+injective, so $\dim T_p = n + 1$.
+
+\subsection{Forms and double points}
+A linear functional $\chi$ on $A_d$ is the same as a form
+$F_\chi = \sum_s \chi(e_s)\, x^s$ of degree $d$, and
+\begin{equation}\label{eq:duality}
+  \chi(v_d(p)) = F_\chi(p), \qquad
+  \chi\bigl(dv_d(p)(w)\bigr) = \sum_j \frac{\partial F_\chi}{\partial x_j}(p)\, w_j
+\end{equation}
+(\lean{eval\_formPoly}, \lean{dual\_veroneseDegDeriv}). So the annihilator of
+$T_p$ is the space of forms singular at $p$, and for points
+$p_1, \dots, p_r$,
+\[
+  \dim (T_{p_1} + \dots + T_{p_r}) = N - \dim \{F : F \text{ is singular at }
+  p_1, \dots, p_r\}.
+\]
+
+\subsection{Defectivity}
+For a finite family of subspaces $S_1, \dots, S_r$ of a finite-dimensional
+vector space $E$, the \emph{expected dimension} of their span is
+$\min\{\dim E, \sum_i \dim S_i\}$, an upper bound for $\dim \sum_i S_i$. The
+family is \emph{defective} if the bound is strict (\lean{IsDefective}). For
+nonzero points the expected dimension of $T_{p_1} + \dots + T_{p_r}$ is
+$\min\{N, r(n+1)\}$, so non-defectivity of the tangent spaces is exactly the
+statement that the double points impose independent conditions.
+
+\subsection{General points}
+A property $P$ of $r$-tuples of points of $\kk^m$ holds \emph{for general
+points} (\lean{ForGeneralPoints}) if there is a nonzero polynomial $G$ in the
+$rm$ coordinates such that $P(p)$ holds whenever $G(p) \ne 0$. Since $\kk$ is
+infinite, the complement of a hypersurface is nonempty, so such a property holds
+somewhere, and two such properties hold simultaneously
+(\lean{ForGeneralPoints.and}).
+
+\begin{theorem}[Alexander--Hirschowitz]\label{thm:AH}
+Let $d \ge 1$. For general $p_1, \dots, p_r \in \kk^{n+1}$, the tangent spaces
+$T_{p_1}, \dots, T_{p_r}$ are defective if and only if $(n, d, r)$ is one of the
+exceptions listed in the introduction. Moreover, in the exceptional cases they
+are defective for every choice of nonzero points.
+\end{theorem}
+
+\section{Semicontinuity}\label{sec:semicontinuity}
+
+The span $T_{p_1} + \dots + T_{p_r}$ is the column space of the
+$N \times r(n+1)$ matrix $M(p)$ whose column $(k, j)$ is
+$dv_d(p_k)(e_j)$. Its entries are polynomials in the coordinates of the points
+(\lean{finrank\_iSup\_eq\_rank\_veroneseTangentMatrix}). For a matrix $M$ of
+polynomials in variables $x$:
+\begin{itemize}
+  \item if $\rank M(x_0) \ge k$ at one point $x_0$, then some $k \times k$ minor
+  is a nonzero polynomial, so $\rank M(x) \ge k$ for general $x$
+  (\lean{HoldsGenerically.le\_rank});
+  \item if $\rank M(x) \le k$ for general $x$, then every
+  $(k+1) \times (k+1)$ minor vanishes on a nonempty Zariski-open set, hence
+  identically, so $\rank M(x) \le k$ for all $x$
+  (\lean{HoldsGenerically.rank\_le}).
+\end{itemize}
+Consequently, non-defectivity at one configuration of nonzero points implies
+non-defectivity at general points, and defectivity at general points implies
+defectivity at every configuration of nonzero points. The first statement turns
+each case of the theorem into the existence of \emph{one} good configuration,
+which is what the induction produces: for each $(n, d, k)$ it proves
+\[
+  \mathrm{AH}_{n,d}(k)\colon \text{there are } p_1, \dots, p_k \text{ with }
+  \dim (T_{p_1} + \dots + T_{p_k}) \ge \min\{N, k(n+1)\}
+\]
+(\lean{AHHolds}). Since adding points to a configuration that fills $A_d$, or
+removing points from one with independent tangent spaces, preserves these
+properties, it suffices to prove $\mathrm{AH}_{n,d}(k)$ for
+$k = \lfloor N/(n+1) \rfloor$ and $k = \lceil N/(n+1) \rceil$
+(\lean{AHHolds.of\_critical}).
+
+\section{The exceptions}\label{sec:exceptions}
+
+\begin{lemma}[Singular forms]\label{lem:singular}
+If a nonzero form $F$ of degree $d$ is singular at $p_1, \dots, p_r$, then
+$\dim (T_{p_1} + \dots + T_{p_r}) \le N - 1$.
+\end{lemma}
+
+\begin{proof}
+By~\eqref{eq:duality}, all the $T_{p_k}$ lie in the kernel of the nonzero
+functional $\chi$ with $F_\chi = F$ (\lean{finrank\_iSup\_veroneseTangent\_le\_of\_singular}).
+\end{proof}
+
+If a form $G$ vanishes at $p$, then $\partial_j (G^2) = 2 G\, \partial_j G$
+vanishes at $p$, so $G^2$ is singular at $p$
+(\lean{finrank\_iSup\_veroneseTangent\_le\_of\_sq}).
+
+\emph{Quartics.} If $r < \binom{n+2}{2}$, some nonzero quadric $Q$ passes
+through the points, and $Q^2$ is singular at all of them. For
+$(n, r) = (2, 5), (3, 9), (4, 14)$ we have $\binom{n+4}{4} \le r(n+1)$, so the
+expected dimension is $N$, and Lemma~\ref{lem:singular} shows that the tangent
+spaces are defective at any nonzero points.
+
+\emph{Quadrics.} Let $2 \le r \le n$ and let $p_1, \dots, p_r$ be nonzero.
+Since $r < n + 1$, a nonzero linear form $L$ vanishes at the points, and $L^2$
+gives $\dim \sum_k T_{p_k} \le N - 1$. On the other hand, in degree $2$ the
+differential is symmetric: the coordinate of $dv_2(p)(w)$ at $x_a x_b$ is
+$p_a w_b + p_b w_a$, so $dv_2(p_1)(p_2) = dv_2(p_2)(p_1)$. This is a nontrivial
+linear relation among the $r(n+1)$ tangent vectors, so
+$\dim \sum_k T_{p_k} \le r(n+1) - 1$. Together,
+$\dim \sum_k T_{p_k} \le \min\{N, r(n+1)\} - 1$, and the tangent spaces are
+defective (\lean{isDefective\_quadric}). For $r \ge n + 1$ the coordinate points
+suffice, since $dv_2(e_a)(e_b)$ is a nonzero multiple of the coordinate vector of
+$x_a x_b$; and a single point is never defective.
+
+\emph{The case $(4, 3, 7)$.} Following~\cite[\S2]{BO08}, seven general points of
+$\PP^4$ lie on a rational normal quartic $C$, and the secant variety
+$\sigma_2(C)$ is a cubic hypersurface singular along $C$. In coordinates in which
+$C$ is the moment curve $t \mapsto (1, t, t^2, t^3, t^4)$, the cubic is the
+Hankel determinant
+\[
+  H(y) = \det \begin{pmatrix} y_0 & y_1 & y_2 \\ y_1 & y_2 & y_3 \\
+  y_2 & y_3 & y_4 \end{pmatrix},
+\]
+whose partial derivatives are, up to sign and a factor of $2$, the $2 \times 2$
+minors of the Hankel matrix, and so vanish on the cone over the moment curve and
+at its point at infinity $(0, 0, 0, 0, 1)$. The change of coordinates is
+explicit. Let $M$ be the matrix with columns $p_1, \dots, p_5$, put
+$U = \operatorname{adj}(M) p_6$ and $W = \operatorname{adj}(M) p_7$, let
+$\lambda_i = U_i / W_i$, let $V$ be the Vandermonde matrix of the
+$\lambda_i$, and let $w_i = \prod_{j \ne i} (\lambda_i - \lambda_j)^{-1}$ be the
+Lagrange weights. Then
+\[
+  L = V^{\mathsf T} \operatorname{diag}(w) \operatorname{diag}(U)^{-1}
+  \operatorname{adj}(M)
+\]
+sends $p_1, \dots, p_5$ to multiples of moment vectors, $p_6$ to
+$(0, 0, 0, 0, 1)$ (because $\sum_i w_i \lambda_i^k = [k = 4]$ for $k \le 4$),
+and $p_7$ to a multiple of the moment vector at $0$. The construction needs
+$\det M \ne 0$, $U_i, W_i \ne 0$ and distinct $\lambda_i$, which holds off the
+zero locus of
+$\det M \cdot \prod_i U_i \cdot \prod_i W_i \cdot \prod_{i<j}
+(U_i W_j - U_j W_i)$; this polynomial is nonzero because it does not vanish at
+an explicit configuration. The form $H(Ly)$ is a nonzero cubic, and by the chain
+rule for a linear change of variables (\lean{eval\_pderiv\_bind₁\_linear}) it is
+singular at the seven points. Since $\binom{7}{3} = 35 = 7 \cdot 5$,
+Lemma~\ref{lem:singular} gives the defect.
+
+\section{The differential Horace method}\label{sec:horace}
+
+\subsection{The differential Horace lemma}
+Let $W$ be a subspace of $\kk^m$ and let $b_1(t), \dots, b_s(t)$ be vectors
+depending polynomially on a parameter $t$,
+$b_j(t) = \beta_{j,0} + t \beta_{j,1} + t^2 \beta_{j,2} + \cdots$. Put
+\[
+  D = \Bigl\{ \sum_j c_j \beta_{j,1} : \sum_j c_j \beta_{j,0} \in W \Bigr\}.
+\]
+
+\begin{lemma}[Differential Horace lemma]\label{lem:horace}
+For general $t$,
+\[
+  \dim \bigl(W + \spn\{b_j(t)\}\bigr) \ge
+  \dim \bigl(W + \spn\{\beta_{j,0}\} + D\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+If $\sum_j c_j \beta_{j,0} = w \in W$, then for $t \ne 0$ the vector
+\[
+  \frac{1}{t} \Bigl( \sum_j c_j b_j(t) - w \Bigr)
+  = \sum_j c_j \beta_{j,1} + t \sum_j c_j \beta_{j,2} + \cdots
+\]
+lies in $W + \spn\{b_j(t)\}$ and depends polynomially on $t$. Take a spanning
+set of $W$ (as constant paths), the paths $b_j(t)$, and these rescaled paths
+for a spanning set of the relations $c$. For $t \ne 0$ they all lie in
+$W + \spn\{b_j(t)\}$, and at $t = 0$ they span $W + \spn\{\beta_{j,0}\} + D$.
+By semicontinuity in $t$, the rank of the matrix of these paths at general $t$
+is at least its rank at $t = 0$ (\lean{differentialHorace}).
+\end{proof}
+
+This is the only limit argument in the proof. In the classical language,
+$\spn\{b_j(t)\}$ is a family of double points specializing to a hyperplane, and
+$D$ records the ``differential'' conditions that survive in the limit; the
+curvilinear schemes of~\cite{AH95, Chandler, BO08} are not needed.
+
+\subsection{The Horace step}
+Work in $\PP^{n+1}$ with coordinates $x_0, \dots, x_{n+1}$ and the hyperplane
+$H = \{x_0 = 0\}$. The \emph{residual map}
+\[
+  \rho \colon A_{e+1} \to A_e, \qquad (\rho \varphi)(s) = \varphi(x_0 \cdot s),
+\]
+is dual to multiplication by $x_0$, and its kernel is the \emph{trace part},
+spanned by the coordinates of monomials without $x_0$, which is the ambient
+space of $v_{e+1}(H)$ (\lean{ker\_resid}). On tangent vectors,
+\[
+  \rho\bigl(dv_{e+1}(p)(w)\bigr) = w_0\, v_e(p) + p_0\, dv_e(p)(w)
+\]
+(\lean{resid\_veroneseDegDeriv}). Now take points $\gamma_1, \dots, \gamma_\varepsilon$
+of $H$ and move them off $H$ along $\gamma_i + t e_0$. Applying
+Lemma~\ref{lem:horace} to their tangent vectors and splitting along $\rho$
+(Grassmann's formula) gives, for any subspace $W \subseteq A_{e+1}$ and general $t$,
+\begin{multline*}
+  \dim\Bigl(W + \sum_i T_{\gamma_i + t e_0}\Bigr) + \dim \rho(W) \\
+  \ge \dim\Bigl(W + \spn\{v_{e+1}(\gamma_i)\}\Bigr)
+  + \dim\Bigl(\rho(W) + \sum_i T^H_{\gamma_i}\Bigr)
+\end{multline*}
+(\lean{horace\_step}), where $T^H_{\gamma_i}$ is the tangent space of
+$v_e(H)$ at $\gamma_i$, pushed into $A_e$. In classical terms: in the limit, the
+trace on $H$ keeps the points $\gamma_i$ as simple points, and the residual
+keeps their double points along $H$, one degree lower.
+
+\begin{theorem}[{\cite[Theorems 4.1 and 6.4]{BO08}}]\label{thm:step}
+Let $d \ge 1$ and $k, u, \varepsilon \ge 0$ with $\varepsilon \le n$,
+$\varepsilon \le u$, $u + \varepsilon \le k$,
+\[
+  (n+1)u + \varepsilon + \binom{n+d+2}{d+1} = k(n+2), \qquad
+  \binom{n+1+d}{d} \le (k - u - \varepsilon)(n+2).
+\]
+Then $\mathrm{AH}_{n,d+2}(u)$, $\mathrm{AH}_{n+1,d+1}(k-u)$ and
+$\mathrm{AH}_{n+1,d}(k-u-\varepsilon)$ imply $\mathrm{AH}_{n+1,d+2}(k)$
+(\lean{AHHolds.step}).
+\end{theorem}
+
+Here $u$ of the $k$ points are placed on $H$ (the trace, $\mathrm{AH}_{n,d+2}(u)$,
+moved onto $H$ by a linear change of coordinates, \lean{VeroneseLinear}), and
+$\varepsilon$ of the others are moved onto $H$ and off again by
+Lemma~\ref{lem:horace}. A version with inequalities in place of the exact
+count (\lean{AHHolds.horace}, \cite[Theorem 4.1]{BO08}) is used for a few
+special cases.
+
+\subsection{The induction}
+For each $(n+1, d+2)$ with $n \ge 1$ and $d \ge 2$, and for the two critical
+values of $k$, the standard choice
+$u = \lfloor (k(n+2) - \binom{n+d+2}{d+1}) / (n+1) \rfloor$ and $\varepsilon$
+the remainder satisfies the hypotheses of Theorem~\ref{thm:step}, and none of the
+three inputs is exceptional (\cite[Lemma 6.3]{BO08}). This is proved
+symbolically for $n \ge 9$ or $d \ge 9$, and checked by \lean{decide} for the
+remaining finitely many $(n, d)$ (\lean{AHArith}). The induction on $(n, d)$
+starts from $\PP^0$, rational normal curves (by the same step with trace in
+$\PP^0$), quadrics and cubics. The exceptions to Lemma~6.3 are handled
+separately:
+\begin{itemize}
+  \item the neighbours $k \pm 1$ of the three quartic exceptions, by explicit
+  choices of $u$;
+  \item quartics in $\PP^7$, with $u = 30$ as in~\cite{BO08};
+  \item sextics in $\PP^2$;
+  \item quartics in $\PP^5$, where every route through Theorem~\ref{thm:step}
+  passes through the exceptional case $(4, 4, 14)$. Here $\mathrm{AH}_{5,4}(21)$
+  is a rank certificate for a $126 \times 126$ matrix
+  (Section~\ref{sec:certificates}).
+\end{itemize}
+
+\section{Cubics}\label{sec:cubics}
+
+Theorem~\ref{thm:step} does not apply to cubics: its residual consists of about
+$(n+3)/3$ double points in degree $2$, which lie in the defective range of
+quadrics. Brambilla and Ottaviani~\cite[\S5]{BO08} prove the case of cubics by a
+three-level induction, which we formalize in the linear-algebra form of
+\cite[Example 4.9]{TV21}. Write $n = t + 4$. The points are specialized to a
+lattice of coordinate subspaces $U_0, U_1, U_2$, where $U_b$ is cut out by the
+coordinates $3b, 3b+1, 3b+2$, so that the corresponding subspaces
+$\hat P_b = S^3 U_b$ of $A_3$ are spanned by monomials. A number of points
+$s(t)$ is distributed on intersections of the $U_b$ by Pascal's rule, and the
+statements $A_{i,K}(t)$ assert lower bounds on
+$\hat P_0 + \dots + \hat P_{i-1} + \sum_k T_{p_k}$ for general points in the
+configuration. Two steps give chains of lower bounds:
+\begin{itemize}
+  \item \emph{specialization} (\lean{Good.of\_succ}): a configuration on $K+1$
+  lattice spaces is one on $K$ of them with some points pushed into $U_K$;
+  \item \emph{trace} (\lean{Good.trace}): the points on $U_i$ form, along the
+  embedding that skips block $i$, the configuration of $A_{i,K}(t-3)$, and
+  Grassmann's formula bounds $A_{i,K+1}(t)$ below by $A_{i+1,K+1}(t)$ and
+  $A_{i,K}(t-3)$.
+\end{itemize}
+Two chains---one for $\lceil N/(n+1) \rceil$ points, where every statement is
+superabundant, and one for $\lfloor N/(n+1) \rfloor$ points when
+$t \equiv 1 \pmod 3$---reduce the theorem to finitely many base cases
+$A_{i,i}(t)$ with $3i < t \le 3i + 3$, and the cases $n \le 4$ are checked
+directly. All of these are rank certificates (Table~\ref{tab:certificates}).
+
+\section{Rank certificates and Macaulean}\label{sec:certificates}
+
+Each base case asserts $\rank A \ge k$ for an explicit integer matrix $A$: the
+tangent vectors at integer points, restricted to some monomials. Such a bound
+holds over every field of characteristic zero as soon as some $k \times k$
+minor of $A$ has nonzero determinant.
+
+\begin{definition}
+A \emph{rank certificate} for an $m \times n$ integer matrix $A$ consists of row
+indices $r_1, \dots, r_k$, column indices $c_1, \dots, c_k$, a modulus $p \ge 2$,
+and a $k \times k$ matrix $B$ of natural numbers such that
+$B \cdot A[r, c] \equiv I \pmod p$.
+\end{definition}
+
+If $B \cdot A[r, c] \equiv I \pmod p$, then $\det A[r,c]$ is a unit modulo $p$,
+so it is a nonzero integer, and $A$ has rank at least $k$ over every field of
+characteristic zero (\lean{RankCertificate.le\_rank\_of\_check}). Working
+modulo $p = 2^{31} - 1$ keeps the entries of $B$ small, and the check is
+natural-number arithmetic, which the Lean kernel performs with GMP. The
+checker \lean{RankCertificate.check} is a plain computable function, and each
+certificate is proved correct by \lean{decide +kernel}: the kernel evaluates the
+check itself, so neither Macaulay2 nor the elaborator is trusted.
+
+\subsection*{Computing certificates}
+Macaulay2 computes a certificate from the column and row rank profiles of $A$
+modulo $p$ and the inverse of the resulting minor. The Lean side and Macaulay2
+communicate through Macaulean~\cite{MacauleanICMS, Macaulean}: a JSON-RPC server written in
+Macaulay2, with data exchanged in the MRDI format~\cite{MRDI}. The rank
+certificate machinery is now part of Macaulean:
+\begin{itemize}
+  \item \lean{RankCertificate.Basic}: the certificate type and the checker. It
+  imports nothing and is not precompiled, so files of certificates are cheap to
+  import.
+  \item \lean{RankCertificate.Client}: \lean{Macaulay2.rankCertificate}, which
+  sends a matrix to the server, and \lean{Cert.toLean}, which writes a
+  certificate and its kernel check as Lean source.
+  \item the Macaulay2 package: MRDI serialization of matrices and the
+  \lean{rankCertificate} method;
+  \item \lean{MacauleanMathlib}: a separate package with the soundness theorem,
+  so that Macaulean itself does not depend on Mathlib.
+\end{itemize}
+Certificates are computed once, by \lean{lake exe certificates}, and stored as
+Lean source. Building the formalization does not need Macaulay2.
+
+\subsection*{Cost}
+The kernel keeps every intermediate term of a declaration while checking it, so
+its memory grows with the size of the computation, at roughly 15~KB per
+multiply-add. Each certificate is therefore checked in chunks of rows of $B$,
+one declaration per chunk, and the chunks are combined by a lemma. Each
+certificate file imports the previous one, so that the build system checks
+them one at a time, and a full build stays below about 5~GB of memory. The
+integer matrices are defined in a module that depends only on the checker, so
+the certificates are not checked again when the rest of the development
+changes. Table~\ref{tab:certificates} lists the certificates; checking all of
+them takes about 15 minutes on an Apple M5 Pro.
+
+\begin{table}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Base case & matrix & certified rank & check (s) \\
+\midrule
+$A_{0,0}(1)$, $A_{0,0}(2)$, $A_{0,0}(3)$ & $56\times60$, $84\times84$, $120\times120$ & 56, 84, 120 & 8, 25, 84 \\
+$A_{1,1}(4)$, $A_{1,1}(5)$, $A_{1,1}(6)$ & $109\times171$, $136\times220$, $166\times286$ & 109, 136, 166 & 59, 126, 269 \\
+$A_{2,2}(7)$, $A_{2,2}(8)$, $A_{2,2}(9)$ & $90\times252$, $99\times299$, $108\times350$ & 90, 99, 108 & 31, 40, 57 \\
+$A_{3,3}$ & $27\times81$ & 27 & 1 \\
+subabundant chain & $56\times54$, $109\times162$ & 54, 108 & 7, 54 \\
+cubics, $n \le 4$ (7 cases) & up to $35\times40$ & up to 35 & $\le 2$ each \\
+$\mathrm{AH}_{5,4}(21)$ & $126\times126$ & 126 & 133 \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{The rank certificates, with kernel checking times on an Apple M5 Pro.}
+\label{tab:certificates}
+\end{table}
+
+The same pattern---an induction whose finitely many base cases are rank bounds
+for explicit matrices---occurs throughout the study of secant varieties and
+identifiability, for example for Segre and Segre--Veronese varieties,
+Grassmannians, Chow varieties~\cite{TV21}, and in Hessian criteria for
+identifiability. The Macaulean components are meant to make such base cases
+routine to certify.
+
+\section{Terracini's Lemma}\label{sec:terracini}
+
+Terracini's Lemma says that for general points $v_1, \dots, v_r$ of the cone
+$\hat X \subseteq E$ over a variety $X$, the tangent space to the secant variety
+at $v_1 + \dots + v_r$ is $T_{v_1}\hat X + \dots + T_{v_r} \hat X$. The
+formalization works over a nontrivially normed field, with \emph{local
+parametrizations}: maps $f_i$ from a normed space into $E$ with Fr\'echet
+derivative at a base point, landing in $\hat X$ near it. The derivative of the
+addition map $\Phi(u) = \sum_i f_i(u_i)$ has image
+$\sum_i T_{v_i} \hat X$ (\lean{terraciniLemma\_derivative}), and this image lies in
+the span of Mathlib's tangent cone to the secant variety at $\sum_i v_i$
+(\lean{range\_combinedDerivative\_le\_span\_tangentConeAt}). Equality is the
+statement that $\Phi$ has maximal rank at a general point, which follows from
+generic smoothness in characteristic zero; this is not in Mathlib, and
+\lean{terraciniLemma\_tangentCone} takes the dimension count as a hypothesis. When
+the tangent spaces span $E$ the hypothesis holds automatically
+(\lean{span\_tangentConeAt\_secantVariety\_eq\_top}).
+
+For the Veronese cone, \lean{VeroneseCone} shows that $v_d$ is such a
+parametrization over a normed field and that its tangent spaces are the
+$T_p$ of Section~\ref{sec:statement}, and restates Theorem~\ref{thm:AH} in that
+language (\lean{alexanderHirschowitz\_localParam}). The development also contains
+worked examples: rational normal curves, the Segre quadric
+$\PP^1 \times \PP^1 \subset \PP^3$, the defective Segre threefold
+$\PP^1 \times \PP^1 \times \PP^1 \subset \PP^7$, and the plane cubic
+$y^2 = x^3 + 1$, whose charts come from the implicit function theorem.
+
+\section{The formalization}\label{sec:formalization}
+
+The formalization uses Lean~4.35 and Mathlib~4.35. Apart from the generated
+certificates, it consists of about 7\,900 lines of Lean, about 6\,100 of them for the
+Alexander--Hirschowitz theorem, and the certificates take about 2\,300 more.
+\lean{\#print axioms alexanderHirschowitz} reports only the standard axioms
+\lean{propext}, \lean{Classical.choice} and \lean{Quot.sound}, and the project
+contains no \lean{sorry}.
+
+Some design decisions:
+\begin{itemize}
+  \item \emph{Coordinates.} The ambient space is the function space
+  $\kk^{\Sym_d(\mathrm{Fin}(n+1))}$, so that monomials are multisets and the
+  dimension count is \lean{Sym.card\_sym\_eq\_choose}. Forms appear only through
+  the duality~\eqref{eq:duality}, as polynomials in \lean{MvPolynomial}.
+  \item \emph{Algebraic tangent spaces.} Tangent spaces are images of formal
+  differentials. This is what makes the theorem hold over every field of
+  characteristic zero, and it reduces every argument that compares tangent
+  spaces along a linear map to the chain rule for a linear substitution
+  (\lean{polyDeriv\_linearMap}), instead of uniqueness of Fr\'echet derivatives.
+  \item \emph{Genericity as polynomials.} ``General'' means ``off a nonzero
+  polynomial'', a definition that is easy to combine and to transport, and all
+  specialization arguments go through the rank of polynomial matrices.
+  \item \emph{Computation in the kernel.} Arithmetic side conditions, including
+  Brambilla--Ottaviani's Lemma~6.3 for small $(n, d)$, are discharged by
+  \lean{decide}, and the large linear-algebra base cases by certificates, so
+  that the trusted base is the Lean kernel.
+\end{itemize}
+
+\subsection*{Acknowledgments}
+The formalization and this paper were developed with substantial assistance
+from Anthropic's Claude models (Claude Sonnet~4.6 and Claude Opus~5.5). All
+mathematical statements in the formalization are checked by the Lean kernel.
+% TODO: other acknowledgments and funding
+
+\begin{thebibliography}{99}
+
+\bibitem{AH95}
+J.~Alexander and A.~Hirschowitz, \emph{Polynomial interpolation in several
+variables}, J. Algebraic Geom. \textbf{4} (1995), no.~2, 201--222.
+
+\bibitem{BO08}
+M.~C. Brambilla and G.~Ottaviani, \emph{On the Alexander--Hirschowitz theorem},
+J. Pure Appl. Algebra \textbf{212} (2008), no.~5, 1229--1251.
+\href{https://arxiv.org/abs/math/0701409}{arXiv:math/0701409}.
+
+\bibitem{Chandler}
+K.~Chandler, \emph{A brief proof of a maximal rank theorem for generic double
+points in projective space}, Trans. Amer. Math. Soc. \textbf{353} (2001), no.~5,
+1907--1920.
+
+\bibitem{Lean4}
+L.~de~Moura and S.~Ullrich, \emph{The Lean 4 theorem prover and programming
+language}, in: Automated Deduction -- CADE 28, Lecture Notes in Comput. Sci.
+\textbf{12699}, Springer, 2021, 625--635.
+
+\bibitem{M2}
+D.~R. Grayson and M.~E. Stillman, \emph{Macaulay2, a software system for
+research in algebraic geometry}, available at
+\url{https://macaulay2.com}.
+
+\bibitem{MacauleanICMS}
+M.~Ballard, A.~Leykin, M.~E. Stillman, D.~Testa, D.~A. Torrance, and J.~Yang,
+\emph{A Macaulay2-Lean interface for proofs in Lean}, in: Mathematical
+Software -- ICMS 2026 (Waterloo, Canada, July 20--23, 2026), to appear.
+
+\bibitem{Macaulean}
+M.~Ballard, A.~Leykin, M.~E. Stillman, D.~Testa, D.~A. Torrance, and J.~Yang,
+\emph{Macaulean}, software, \url{https://github.com/Macaulean/Macaulean}.
+
+\bibitem{Mathlib}
+The mathlib Community, \emph{The Lean mathematical library}, in: Proceedings of
+the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs
+(CPP 2020), 367--381.
+
+\bibitem{MRDI}
+A.~Della~Vecchia, M.~Joswig, and B.~Lorenz, \emph{A FAIR file format for
+mathematical software},
+\href{https://arxiv.org/abs/2309.00465}{arXiv:2309.00465}.
+
+\bibitem{Postinghel}
+E.~Postinghel, \emph{A new proof of the Alexander--Hirschowitz interpolation
+theorem}, Ann. Mat. Pura Appl. (4) \textbf{191} (2012), no.~1, 77--94.
+
+\bibitem{Terracini}
+A.~Terracini, \emph{Sulle $V_k$ per cui la variet\`a degli $S_h$
+$(h+1)$-seganti ha dimensione minore dell'ordinario}, Rend. Circ. Mat. Palermo
+\textbf{31} (1911), 392--396.
+
+\bibitem{TV21}
+D.~A. Torrance and N.~Vannieuwenhoven, \emph{All secant varieties of the Chow
+variety are nondefective for cubics and quaternary forms}, Trans. Amer. Math.
+Soc. \textbf{374} (2021), no.~7, 4815--4838.
+\href{https://arxiv.org/abs/2005.12436}{arXiv:2005.12436}.
+
+\end{thebibliography}
+
+\end{document}
