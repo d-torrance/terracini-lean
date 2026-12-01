@@ -14,6 +14,10 @@ dimension. The proof follows Brambilla–Ottaviani, with:
   computed by Macaulay2 (through [Macaulean](https://github.com/Macaulean/Macaulean))
   and checked by the Lean kernel.
 
+The paper *A formal proof of the Alexander–Hirschowitz theorem*
+([aiXiv:261130.000005](https://aixiv.science/abs/aixiv.261130.000005))
+describes the formalization.
+
 ## The main theorem
 
 ```lean
@@ -252,6 +256,17 @@ GitHub Actions builds every push and pull request
 | `DifferentialHorace`, `AHStep`, `AHArith`, `AlexanderHirschowitzGeneral` | the theorem in every degree |
 | `CertificateMatrices`, `DegreeCertificate`, `CubicCertificates/`, `AHCertificates/` | the matrices of the base cases, their meaning, and the generated certificates |
 | `Generator/`, `m2/` | the certificate generator (`lake exe certificates`), and the shim that lets Macaulean's client find its Macaulay2 package |
+
+## How to cite
+
+```bibtex
+@misc{Torrance_A_formal_proof_2026,
+author = {Torrance, Douglas A.},
+title = {{A formal proof of the Alexander–Hirschowitz theorem}},
+url = {https://aixiv.science/abs/aixiv.261130.000005},
+year = {2026}
+}
+```
 
 ## References
 

@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: terracini-lean
+abstract: >-
+  A Lean 4 / Mathlib formalization of the Alexander–Hirschowitz theorem,
+  together with Terracini's Lemma.
+authors:
+  - family-names: Torrance
+    given-names: Douglas A.
+    email: dtorrance9@gatech.edu
+    affiliation: Georgia Institute of Technology
+    orcid: "https://orcid.org/0000-0003-3999-4973"
+repository-code: "https://github.com/d-torrance/terracini-lean"
+keywords:
+  - Alexander–Hirschowitz theorem
+  - secant varieties
+  - Veronese varieties
+  - formal verification
+  - Lean
+  - Mathlib
+preferred-citation:
+  type: generic
+  title: "A formal proof of the Alexander–Hirschowitz theorem"
+  authors:
+    - family-names: Torrance
+      given-names: Douglas A.
+      orcid: "https://orcid.org/0000-0003-3999-4973"
+  year: 2026
+  identifiers:
+    - type: other
+      value: "aiXiv:261130.000005"
+  url: "https://aixiv.science/abs/aixiv.261130.000005"
