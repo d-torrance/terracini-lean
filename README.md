@@ -167,6 +167,15 @@ hypothesis (`alexanderHirschowitz_span_tangentConeAt_secantVariety`). The secant
 the closure, in the topology of `𝕜`, of the `r`-fold sums of points of the cone:
 over `ℂ` this is the Zariski closure, over `ℝ` it may be smaller.
 
+Google DeepMind's
+[PaperLib](https://github.com/google-deepmind/formal-papers) proves a more
+general Terracini's Lemma, without this hypothesis
+([`ProjectiveEmbeddings/Terracini.lean`](https://github.com/google-deepmind/formal-papers/blob/main/PaperLib/AlgebraicGeometry/ProjectiveEmbeddings/Terracini.lean)).
+It works algebraically: `X` is any irreducible projective variety over a field
+of characteristic zero, tangent spaces are Zariski tangent spaces, and generic
+smoothness is proved. It also has secant defectivity and the
+Chiantini–Ciliberto criterion, but not the Alexander–Hirschowitz theorem.
+
 Worked examples:
 - **`RationalNormalCurves`:** the parabola and the twisted cubic.
 - **`Segre`:** the Segre quadric `ℙ¹ × ℙ¹ ⊂ ℙ³` and the defective threefold
